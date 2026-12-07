@@ -1064,7 +1064,7 @@ async function init3d() {
     V3.onFrame?.(w, h);
     V3.raf = requestAnimationFrame(frame);
   }
-  Object.assign(V3, { ready: true, cam, ctr, xz, hAt, applyEx, U, frame, scene, R, el, m });
+  Object.assign(V3, { ready: true, cam, ctr, xz, hAt, applyEx, U, frame, scene, R, el, m, H3 });
   Object.defineProperty(V3, 'ex', { get: () => ex, configurable: true });
   await window.TRILJ.on3d?.(V3); // granica područja i 3D zgrade (podrucje.js)
 }

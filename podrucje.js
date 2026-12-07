@@ -31,12 +31,13 @@ function zgrada(Z, i) { // dekodira tlocrt jedne zgrade u [[lat,lon],…]
 function opisZgrade(Z, i) {
   const [v, h, est, ni, ime, opis, A] = Z.z[i], r = zgrada(Z, i);
   const c = r.reduce((s, p) => [s[0] + p[0] / r.length, s[1] + p[1] / r.length], [0, 0]);
-  const naziv = ime || (opis ? opis[0].toUpperCase() + opis.slice(1) : VR[v][0]);
+  const naziv = ime || (opis ? opis[0].toUpperCase() + opis.slice(1) : 'Zgrada');
   return `<div class="zi-h"><span class="zi-dot" style="background:${VR[v][1]}"></span><b>${esc(naziv)}</b></div>` +
     `<div class="zi-g"><span>Vrsta</span><span>${esc(VR[v][0])}${ime && opis ? ' · ' + esc(opis) : ''}</span>` +
     `<span>Visina</span><span>${String(h).replace('.', ',')} m${est ? ' <i>(procjena)</i>' : ''}</span>` +
     `<span>Tlocrt</span><span>${fmt(A)} m²</span>` +
-    `<span>Naselje</span><span>${esc(Z.naselja[ni] || '–')}</span></div>` +
+    `<span>Naselje</span><span>${esc(Z.naselja[ni] || '–')}</span>` +
+    `<span>Izvor</span><span>${Z.z[i][8] ? 'tlocrt sa satelitske snimke' : 'OpenStreetMap'}</span></div>` +
     `<div class="zi-f"><a href="https://www.google.com/maps/dir/?api=1&destination=${c[0].toFixed(6)},${c[1].toFixed(6)}" target="_blank" rel="noopener">Navigiraj</a> · ${c[0].toFixed(5)}, ${c[1].toFixed(5)}</div>`;
 }
 
@@ -254,7 +255,13 @@ T.on3d = async V3 => {
     prevFrame?.(w, h);
     const d = cam.position.distanceTo(ctr.target), near = Math.min(.5, Math.max(.01, d * .01));
     if (Math.abs(cam.near - near) > near * .2) { cam.near = near; cam.updateProjectionMatrix(); }
+    // hidranti: manji kad je kamera blizu, da ne prekriju zgrade
+    const s = Math.min(1, Math.max(.07, d / 45));
+    if (V3.H3 && (s !== hydS || V3.ex !== hydEx)) { hydS = s; hydEx = V3.ex;
+      for (const [p, st, b] of V3.H3) { const y = hAt(p[0], p[1]) / U * V3.ex;
+        st.scale.set(s, 1.2 * s, s); st.position.y = y + .6 * s; b.scale.setScalar(s); b.position.y = y + 1.3 * s; } }
   };
+  let hydS = 1, hydEx = null;
 
   // --- upravljanje u 3D traci ---
   const dock = $('v3dock'), help = $('v3help');
