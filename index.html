@@ -29,6 +29,13 @@ header button.on{background:#fff;color:var(--red);font-weight:600}
 #status b{color:var(--ink)}
 .warn{color:#a00;font-weight:600}
 #rec{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;z-index:1000;background:var(--red);color:#fff;border-radius:24px;padding:10px 18px;font-weight:600;display:none;box-shadow:0 2px 10px #0006;cursor:pointer}
+.hp{width:26px!important;height:26px!important;border:2px solid #fff;box-shadow:0 1px 4px #0008;color:#fff;font:700 13px/22px sans-serif;text-align:center;border-radius:50%}
+.hp.pod{border-radius:5px}.hp.sus{outline:3px dashed #f5b800;outline-offset:1px}
+.flt{display:flex;flex-wrap:wrap;gap:6px}.flt label{display:flex;align-items:center;gap:6px;border:1px solid #ccc;border-radius:20px;padding:6px 10px;font-size:14px;cursor:pointer;user-select:none}
+.flt input{width:18px;height:18px;margin:0}
+#hq{width:100%;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:8px;margin:6px 0}
+#hmiss li{margin:4px 0}#hmiss button{display:inline;width:auto;height:30px;line-height:28px;padding:0 10px;margin:2px 0 0;font-size:13px}
+#pickHint{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:1002;background:#111;color:#fff;border-radius:20px;padding:8px 16px;display:none}
 .pin{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0008;color:#fff;font:700 12px/20px sans-serif;text-align:center;width:24px!important;height:24px!important}
 .pf label{display:block;font-size:12px;color:var(--mute);margin-top:6px}
 .pf input,.pf select,.pf textarea{width:100%;font-size:16px;padding:6px;border:1px solid #bbb;border-radius:6px}
@@ -47,11 +54,25 @@ header button.on{background:#fff;color:var(--red);font-weight:600}
   <button id="bPanel">Izbornik</button>
 </header>
 <div id="map"></div>
+<div id="pickHint">Dodirni kartu na mjestu hidranta · <u id="pickX">odustani</u></div>
 <div id="rec">● Snimam put… <span id="recInfo"></span> · dodirni za kraj</div>
 
 <aside id="panel">
   <h2>Podaci (OpenStreetMap)</h2>
   <div id="status">Učitavam…</div>
+
+  <h2>Hidranti DVD (popis 2022)</h2>
+  <div class="flt" id="hf">
+    <label><input type="checkbox" data-k="stanje" value="Ispravan" checked><span class="dot" style="background:#d00">H</span>Ispravan</label>
+    <label><input type="checkbox" data-k="stanje" value="Neispravan" checked><span class="dot" style="background:#555">✕</span>Neispravan</label>
+    <label><input type="checkbox" data-k="stanje" value="Zaključan" checked><span class="dot" style="background:#e07b00">Z</span>Zaključan</label>
+    <label><input type="checkbox" data-k="tip" value="Nadzemni" checked>Nadzemni ●</label>
+    <label><input type="checkbox" data-k="tip" value="Podzemni" checked>Podzemni ■</label>
+    <label><input type="checkbox" id="hsus">Samo lokacije za provjeru</label>
+  </div>
+  <input id="hq" type="search" placeholder="Traži po mjestu ili broju (npr. Čačvina, 95)">
+  <div id="hcnt" class="small"></div>
+  <div id="hmissW" class="small" style="margin-top:8px"></div>
 
   <h2>Ucrtaj sam</h2>
   <div class="small">Alati za crtanje su lijevo na karti: linija = novi put, oznaka = hidrant, izvor vode itd. Dodirni ucrtano za naziv, vrstu i bilješku.</div>
@@ -70,7 +91,7 @@ header button.on{background:#fff;color:var(--red);font-weight:600}
   <div class="row"><span class="sw" style="border-color:#e0a050;border-top-style:dashed"></span>Šumski put, zemlja/trava (grade4–5)</div>
   <div class="row"><span class="sw" style="border-color:#c08a4a;border-top-style:dotted"></span>Šumski put, nepoznata kvaliteta</div>
   <div class="row"><span class="sw" style="border-color:#555;border-top-style:dotted;border-top-width:2px"></span>Pješačka staza</div>
-  <div class="row"><span class="dot" style="background:#d00">H</span>Hidrant (OSM)</div>
+  <div class="row"><span class="dot" style="background:#d00">H</span>Hidrant DVD: krug nadzemni, kvadrat podzemni, žuti obrub = provjeriti lokaciju</div>
   <div class="row"><span class="dot" style="background:#0a6ed1">V</span>Izvor / točka vode (OSM)</div>
   <div class="row"><span class="sw" style="border-color:#e6007e;border-top-width:5px"></span>Moj put (boja prema vrsti)</div>
   <div class="small" style="margin-top:10px">Podloge s oznakom (internet) rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije. „Satelit” je najkorisniji za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</div>
@@ -100,13 +121,14 @@ vec.addTo(map);
 const cv = L.canvas({ padding: .3, tolerance: 6 });
 const gTracks = L.layerGroup().addTo(map);
 const gPaths = L.layerGroup();
-const gHyd = L.layerGroup().addTo(map);
+const gHyd = L.layerGroup();
+const gDvd = L.layerGroup().addTo(map);
 const gWater = L.layerGroup().addTo(map);
 const gPlaces = L.layerGroup().addTo(map);
 const gMy = L.featureGroup().addTo(map);
 L.control.layers(base, {
   'Šumski putevi': gTracks, 'Pješačke staze': gPaths,
-  'Hidranti': gHyd, 'Izvori i točke vode': gWater, 'Nazivi mjesta': gPlaces,
+  'Hidranti DVD (popis 2022)': gDvd, 'Hidranti (OSM)': gHyd, 'Izvori i točke vode': gWater, 'Nazivi mjesta': gPlaces,
   'Moji putevi i oznake': gMy,
 }, { position: 'topright' }).addTo(map);
 L.control.scale({ imperial: false }).addTo(map);
@@ -159,7 +181,7 @@ function drawOSM(d) {
   // nazivi mjesta
   placeMk = d.place.map(([lat, lon, name, k]) => [PLZ[k] || 15, L.marker([lat, lon], { interactive: false, icon: L.divIcon({ className: 'plc', html: `<span style="font-size:${PLS[k] || 11}px">${k === 'peak' ? '▲ ' : ''}${esc(name)}</span>`, iconSize: [0, 0] }) })]);
   zoomVis();
-  $('status').innerHTML = `Šumski putevi: <b>${kmT.toFixed(0)} km</b><br>Staze: <b>${kmP.toFixed(0)} km</b><br>Hidranti: <b>${nH}</b>${nH === 0 ? ' <span class="warn">– u OpenStreetMapu nema ucrtanih hidranata za ovo područje, ucrtaj ih sam.</span>' : nH < 30 ? ' <span class="warn">– vjerojatno nepotpuno, nadopuni sam.</span>' : ''}<br>Izvori/točke vode: <b>${nW}</b><br><span class="small">Stanje podataka: ${esc(d.t ? new Date(d.t).toLocaleDateString('hr-HR') : '?')}. Osvježavaju se automatski jednom tjedno.</span>`;
+  $('status').innerHTML = `Šumski putevi: <b>${kmT.toFixed(0)} km</b><br>Staze: <b>${kmP.toFixed(0)} km</b><br>Hidranti u OSM-u: <b>${nH}</b> <span class="small">(glavni izvor je popis DVD-a ispod)</span><br>Izvori/točke vode: <b>${nW}</b><br><span class="small">Stanje podataka: ${esc(d.t ? new Date(d.t).toLocaleDateString('hr-HR') : '?')}. Osvježavaju se automatski jednom tjedno.</span>`;
 }
 function zoomVis() {
   const z = map.getZoom();
@@ -307,6 +329,49 @@ $('fImp').onchange = async ev => {
 };
 
 $('bPanel').onclick = () => { $('panel').classList.toggle('open'); $('bPanel').classList.toggle('on'); };
+// ---------- hidranti DVD (popis 2022) ----------
+const K_HFIX = 'trilj_hid_fix_v1';
+let HID = [], hfix = ls.get(K_HFIX) || {}, picking = null;
+const HST = { Ispravan: ['#d00', 'H'], Neispravan: ['#555', '✕'], Zaključan: ['#e07b00', 'Z'] };
+const FLAGTXT = { ispravljeno: 'Koordinata u popisu je imala tipfeler i automatski je ispravljena. Provjeri na terenu.', sumnjivo: 'Lokacija je daleko od ostalih hidranata istog mjesta, moguća greška u popisu. Provjeri na terenu.', nema: 'Koordinata u popisu je neispravna pa hidrant nije bio na karti.', rucno: 'Lokaciju je ručno postavio korisnik na ovom uređaju.' };
+function hPos(h) { const f = hfix[h.br]; return f ? [f[0], f[1], 'rucno'] : h.lat != null ? [h.lat, h.lon, h.flag] : null; }
+function hPopup(h, p) {
+  const st = HST[h.stanje] || HST.Ispravan;
+  return `<b>Hidrant ${esc(h.br)}</b> – ${esc(h.mjesto)}<br><span style="color:${st[0]};font-weight:700">${esc(h.stanje)}</span> · ${esc(h.tip)}${h.napomena ? '<br><b>Napomena:</b> ' + esc(h.napomena) : ''}<br>${navLink(p[0], p[1])}<br><span class="small">Popis: ${esc(h.koord)}${h.ispr ? '<br>Ispravljeno u: ' + esc(h.ispr) : ''}</span>${p[2] !== 'ok' ? `<div class="warn" style="font-size:12px;margin-top:4px">${esc(FLAGTXT[p[2]])}</div>` : ''}<div class="pf"><div class="bt"><button class="save" data-mv="${esc(h.br)}">Premjesti</button>${hfix[h.br] ? `<button class="del" data-rs="${esc(h.br)}">Vrati iz popisa</button>` : ''}</div></div>`;
+}
+function drawHid() {
+  gDvd.clearLayers();
+  const on = {}; document.querySelectorAll('#hf input[data-k]').forEach(i => (on[i.dataset.k] ??= new Set(), i.checked && on[i.dataset.k].add(i.value)));
+  const sus = $('hsus').checked, q = $('hq').value.trim().toLowerCase();
+  let n = 0; const cnt = { Ispravan: 0, Neispravan: 0, Zaključan: 0 }, miss = [];
+  for (const h of HID) {
+    if (!on.stanje.has(h.stanje) || !on.tip.has(h.tip)) continue;
+    if (q && !(h.mjesto.toLowerCase().includes(q) || h.br === q)) continue;
+    const p = hPos(h);
+    if (!p) { miss.push(h); continue; }
+    if (sus && p[2] === 'ok') continue;
+    const st = HST[h.stanje] || HST.Ispravan;
+    const icon = L.divIcon({ className: '', html: `<div class="hp${h.tip === 'Podzemni' ? ' pod' : ''}${p[2] !== 'ok' ? ' sus' : ''}" style="background:${st[0]}">${st[1]}</div>`, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -13] });
+    L.marker([p[0], p[1]], { icon }).bindPopup(() => hPopup(h, p), { minWidth: 220 }).bindTooltip(`${esc(h.br)}. ${esc(h.mjesto)}`, { direction: 'top', offset: [0, -12] }).addTo(gDvd);
+    n++; cnt[h.stanje] = (cnt[h.stanje] || 0) + 1;
+  }
+  $('hcnt').innerHTML = `Na karti: <b>${n}</b> (ispravnih ${cnt.Ispravan}, neispravnih ${cnt.Neispravan}, zaključanih ${cnt.Zaključan})`;
+  $('hmissW').innerHTML = miss.length ? `<b class="warn">Bez lokacije (${miss.length}):</b> koordinata u popisu je neispravna.<ul id="hmiss" style="padding-left:18px;margin:4px 0">${miss.map(h => `<li>${esc(h.br)}. ${esc(h.mjesto)} <span class="small">(${esc(h.koord)})</span><br><button data-mv="${esc(h.br)}">Postavi na kartu</button></li>`).join('')}</ul>` : '';
+}
+document.addEventListener('click', e => {
+  const mv = e.target.closest('[data-mv]'), rs = e.target.closest('[data-rs]');
+  if (mv) { picking = mv.dataset.mv; map.closePopup(); $('panel').classList.remove('open'); $('bPanel').classList.remove('on'); $('pickHint').style.display = 'block'; }
+  if (rs) { delete hfix[rs.dataset.rs]; ls.set(K_HFIX, hfix); map.closePopup(); drawHid(); }
+});
+$('pickX').onclick = e => { e.stopPropagation(); picking = null; $('pickHint').style.display = 'none'; };
+map.on('click', e => {
+  if (!picking) return;
+  hfix[picking] = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]; ls.set(K_HFIX, hfix);
+  picking = null; $('pickHint').style.display = 'none'; drawHid();
+});
+document.querySelectorAll('#hf input').forEach(i => i.onchange = drawHid);
+$('hq').oninput = drawHid;
+fetch('data/hidranti.json').then(r => r.json()).then(d => { HID = d.hidranti; drawHid(); }).catch(e => { $('hcnt').innerHTML = '<span class="warn">Popis hidranata se nije učitao.</span>'; });
 loadOSM();
 }
 </script>

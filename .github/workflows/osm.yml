@@ -14,7 +14,7 @@ jobs:
       - name: Preuzmi Hrvatsku (Geofabrik) i izreži Trilj
         run: |
           curl -sSfL -o hr.pbf https://download.geofabrik.de/europe/croatia-latest.osm.pbf
-          osmium extract -b 16.58,43.52,16.92,43.72 hr.pbf -o trilj.pbf --overwrite
+          osmium extract -b 16.55,43.49,17.0,43.72 hr.pbf -o trilj.pbf --overwrite
           osmium tags-filter trilj.pbf nwr/highway nwr/waterway nwr/natural nwr/landuse nwr/building nwr/place nwr/water nwr/emergency nwr/amenity=water_point,drinking_water,fire_station nwr/man_made=water_well,water_tank,reservoir_covered nwr/aeroway=helipad -o f.pbf --overwrite
           osmium export f.pbf -f geojsonseq -o f.geojsonseq --overwrite
           python3 scripts/fetch_osm.py f.geojsonseq "$(osmium fileinfo -g header.option.osmosis_replication_timestamp hr.pbf || date -u +%FT%TZ)"
