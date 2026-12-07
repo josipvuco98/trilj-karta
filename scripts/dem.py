@@ -9,7 +9,7 @@ url = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N43_00_
 with rasterio.open(url) as ds:
     a = ds.read(1, window=from_bounds(W, S, E, N, ds.transform), out_shape=(NY, NX), resampling=Resampling.bilinear)
 a = np.nan_to_num(a, nan=0.0)
-(np.round(a * 10).astype('<i2')).tofile('data/dem.bin')
-json.dump({"w": W, "s": S, "e": E, "n": N, "nx": NX, "ny": int(NY), "min": float(a.min()), "max": float(a.max()), "scale": 0.1,
+pass
+json.dump({"w": W, "s": S, "e": E, "n": N, "nx": NX, "ny": int(NY), "min": float(a.min()), "max": float(a.max()), "scale": 1.0, "h": [int(round(float(v))) for v in a.ravel()],
            "izvor": "Copernicus DEM GLO-30 © DLR e.V. 2010-2014 i © Airbus Defence and Space GmbH 2014-2018, ESA Copernicus"}, open('data/dem.json', 'w'))
 print(NX, NY, a.min(), a.max())
