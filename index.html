@@ -527,7 +527,7 @@ const gDvd = L.layerGroup().addTo(map);
 const gWater = L.layerGroup().addTo(map);
 const gPlaces = L.layerGroup().addTo(map);
 const gMy = L.featureGroup().addTo(map);
-L.control.layers(base, {
+const lc = L.control.layers(base, {
   'Šumski putevi': gTracks, 'Pješačke staze': gPaths,
   'Hidranti DVD (popis 2022)': gDvd, 'Hidranti (OSM)': gHyd, 'Izvori i točke vode': gWater, 'Nazivi mjesta': gPlaces,
   'Moji putevi i oznake': gMy,
@@ -1046,6 +1046,7 @@ async function init3d() {
       const c = (LT[l.feature.properties.vrsta] || LT.put)[1];
       myG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: c, linewidth: 3 })));
     }
+    V3.onEx?.(ex);
   }
   applyEx();
   $('v3ex').oninput = e => { ex = +e.target.value; $('v3exv').textContent = String(ex).replace('.', ',') + '×'; applyEx(); };
@@ -1060,10 +1061,12 @@ async function init3d() {
     labs.forEach((p, i) => { const [x, z] = xz(p[0], p[1]); v.set(x, hAt(p[0], p[1]) / U * ex + 0.5, z); const d = v.distanceTo(cam.position); v.project(cam);
       const n = labNodes[i], show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && (p[3] === 'town' || d < (p[3] === 'peak' ? 60 : 120));
       n.style.display = show ? '' : 'none'; if (show) { n.style.left = (v.x + 1) / 2 * w + 'px'; n.style.top = (1 - v.y) / 2 * h + 'px'; } });
+    V3.onFrame?.(w, h);
     V3.raf = requestAnimationFrame(frame);
   }
-  Object.assign(V3, { ready: true, cam, ctr, xz, hAt, applyEx, U, frame });
+  Object.assign(V3, { ready: true, cam, ctr, xz, hAt, applyEx, U, frame, scene, R, el, m });
   Object.defineProperty(V3, 'ex', { get: () => ex, configurable: true });
+  await window.TRILJ.on3d?.(V3); // granica područja i 3D zgrade (podrucje.js)
 }
 function focus3d(c) {
   const [x, z] = V3.xz(c.lat, c.lng), y = V3.hAt(c.lat, c.lng) / V3.U * V3.ex;
@@ -1072,8 +1075,10 @@ function focus3d(c) {
 }
 $('b3d').onclick = open3d;
 $('v3x').onclick = () => { $('v3d').style.display = 'none'; };
+window.TRILJ = Object.assign(window.TRILJ || {}, { map, lc, cv, esc, sheet, V3, open3d, focus3d });
 loadOSM();
 }
 </script>
+<script src="podrucje.js"></script>
 </body>
 </html>
