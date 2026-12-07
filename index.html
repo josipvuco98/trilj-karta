@@ -957,26 +957,27 @@ async function init3d() {
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff })); scene.add(mesh);
   // ----- podloge u 3D: svaka se iscrta u sliku istog obuhvata kao teren (linearno u lat/lon) -----
   const TW = Math.min(4096, R.capabilities.maxTextureSize), TH = Math.round(TW * Hd / Wd);
-  const canvas = () => { const c = document.createElement('canvas'); c.width = TW; c.height = TH; return c; };
-  const px = (lat, lon) => [(lon - m.w) / (m.e - m.w) * TW, (m.n - lat) / (m.n - m.s) * TH];
+  const B = { w: m.w, e: m.e, s: m.s, n: m.n, W: TW, H: TH }; // obuhvat cijelog terena
+  const canvas = E => { const c = document.createElement('canvas'); c.width = E.W; c.height = E.H; return c; };
+  const pxE = (E, lat, lon) => [(lon - E.w) / (E.e - E.w) * E.W, (E.n - lat) / (E.n - E.s) * E.H];
   const img = (src, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
-  async function xyz(url, z) { // web-mercator pločice, svaka razvučena na svoje lat/lon granice
+  async function xyz(url, z, E = B, quiet) { // web-mercator pločice, svaka razvučena na svoje lat/lon granice
     const n = 2 ** z, tx = lon => Math.floor((lon + 180) / 360 * n), ty = lat => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
     const t2lat = y => 180 / Math.PI * Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))), t2lon = x => x / n * 360 - 180;
-    const jobs = []; for (let x = tx(m.w); x <= tx(m.e); x++) for (let y = ty(m.n); y <= ty(m.s); y++) jobs.push([x, y]);
-    const c = canvas(), g = c.getContext('2d'), my = baseReq; let done = 0, ok = 0;
+    const jobs = []; for (let x = tx(E.w); x <= tx(E.e); x++) for (let y = ty(E.n); y <= ty(E.s); y++) jobs.push([x, y]);
+    const c = canvas(E), g = c.getContext('2d'), my = baseReq; let done = 0, ok = 0;
     const work = async () => { for (let j; (j = jobs.shift());) { const [x, y] = j;
       try { const i = await img(url.replace('{z}', z).replace('{x}', x).replace('{y}', y), true);
-        const [x0, y0] = px(t2lat(y), t2lon(x)), [x1, y1] = px(t2lat(y + 1), t2lon(x + 1)); g.drawImage(i, x0, y0, x1 - x0, y1 - y0); ok++; } catch (e) {}
-      ++done; my === baseReq && msg(`Učitavam podlogu… ${Math.round(done / total * 100)} %`); } };
+        const [x0, y0] = pxE(E, t2lat(y), t2lon(x)), [x1, y1] = pxE(E, t2lat(y + 1), t2lon(x + 1)); g.drawImage(i, x0, y0, x1 - x0, y1 - y0); ok++; } catch (e) {}
+      ++done; !quiet && my === baseReq && msg(`Učitavam podlogu… ${Math.round(done / total * 100)} %`); } };
     const total = jobs.length; await Promise.all(Array.from({ length: 8 }, work));
     if (!ok) throw new Error('net'); return c;
   }
-  function vecCanvas() { // ugrađena karta nacrtana iz OSM podataka, radi bez interneta
+  function vecCanvas(E = B) { // ugrađena karta nacrtana iz OSM podataka, radi bez interneta
     if (!OSM) throw new Error('osm');
-    const c = canvas(), g = c.getContext('2d'), mpp = (m.e - m.w) * kx / TW; // metara po pikselu
-    g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, TW, TH); g.lineJoin = g.lineCap = 'round';
-    const ring = r => r.forEach(([la, lo], i) => { const [x, y] = px(la, lo); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    const c = canvas(E), g = c.getContext('2d'), mpp = (E.e - E.w) * kx / E.W; // metara po pikselu
+    g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, E.W, E.H); g.lineJoin = g.lineCap = 'round';
+    const ring = r => r.forEach(([la, lo], i) => { const [x, y] = pxE(E, la, lo); i ? g.lineTo(x, y) : g.moveTo(x, y); });
     const path = gm => { g.beginPath(); (typeof gm[0][0] === 'number' ? [gm] : gm.flat(typeof gm[0][0][0] === 'number' ? 0 : 1)).forEach(ring); };
     const fill = (gm, col) => { path(gm); g.fillStyle = col; g.fill('evenodd'); };
     const line = (gm, col, wM, dash) => { path(gm); g.strokeStyle = col; g.lineWidth = Math.max(1.2, wM / mpp); g.setLineDash(dash ? dash.split(' ').map(v => v * 4.8 / mpp) : []); g.stroke(); };
@@ -990,12 +991,13 @@ async function init3d() {
     return c;
   }
   const BASES = {
-    tk25: ['Topografska', () => img('data/teren.jpg'), 'DGU topografska 1:25.000'],
-    vec: ['Ugrađena', vecCanvas, 'Ugrađena karta'],
-    orto: ['Ortofoto 2023', () => xyz('tiles/orto/{z}/{x}/{y}.jpg', 12), 'DGU ortofoto 2023'],
-    sat: ['Satelit', () => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 14), 'Satelit (internet)', 1],
-    otm: ['OpenTopoMap', () => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 13), 'Topografska (internet)', 1],
-    osm: ['OSM', () => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 13), 'Karta OSM (internet)', 1],
+    // [naziv, cijeli teren, naziv u 2D, treba internet, oštri detalj oko mjesta koje se gleda]
+    tk25: ['Topografska', () => img('data/teren.jpg'), 'DGU topografska 1:25.000', 0, E => xyz('tiles/tk25/{z}/{x}/{y}.jpg', 13, E, 1)],
+    vec: ['Ugrađena', () => vecCanvas(), 'Ugrađena karta', 0, E => vecCanvas(E)],
+    orto: ['Ortofoto 2023', () => xyz('tiles/orto/{z}/{x}/{y}.jpg', 12), 'DGU ortofoto 2023', 0, E => xyz('tiles/orto/{z}/{x}/{y}.jpg', 14, E, 1)],
+    sat: ['Satelit', () => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 14), 'Satelit (internet)', 1, E => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 16, E, 1)],
+    otm: ['OpenTopoMap', () => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 13), 'Topografska (internet)', 1, E => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 15, E, 1)],
+    osm: ['OSM', () => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 13), 'Karta OSM (internet)', 1, E => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 16, E, 1)],
   };
   const texCache = {}; let baseKey = null, baseReq = 0;
   const msg = t => { $('v3msg').textContent = t; $('v3msg').style.display = t ? '' : 'none'; };
@@ -1011,6 +1013,7 @@ async function init3d() {
       }
       if (req !== baseReq) return; // korisnik je u međuvremenu odabrao drugu
       mesh.material.map = texCache[k]; mesh.material.needsUpdate = true; baseKey = k; msg('');
+      V3.resetDetail?.(); // detalj nove podloge stiže za trenutak
     } catch (e) {
       if (req !== baseReq) return; console.warn(e);
       msg(BASES[k][3] ? `${BASES[k][0]} se nije učitao. Ova podloga treba internet i radi samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije.` : 'Podloga se još učitava, pokušaj ponovno za trenutak.');
@@ -1021,8 +1024,44 @@ async function init3d() {
   $('v3base').onclick = e => { const b = e.target.closest('[data-b]'); if (b) setBase(b.dataset.b); };
   const fromMap = () => Object.keys(BASES).find(k => BASES[k][2] === curBase) || 'tk25';
   await setBase(fromMap()); if (!baseKey) await setBase('tk25');
+  // ----- oštri detalj: kad se približiš, oko mjesta koje gledaš (≈5 × 5 km) crta se zasebna slika ≈1,6 m po pikselu -----
+  const DW = 0.06, DH = 0.044, DPX = Math.min(3072, R.capabilities.maxTextureSize), DSEG = 160;
+  const dGeo = new THREE.PlaneGeometry(1, 1, DSEG, DSEG); dGeo.rotateX(-Math.PI / 2);
+  const dMesh = new THREE.Mesh(dGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  dMesh.visible = false; scene.add(dMesh);
+  const dCache = new Map(); let dKey = null, dE = null, dBusy = false, dLast = 0;
+  function dHeights() { // visine detalja iz istog DEM-a, s istim naglaskom
+    if (!dE) return; const p = dGeo.attributes.position;
+    for (let j = 0, i = 0; j <= DSEG; j++) for (let k = 0; k <= DSEG; k++, i++) {
+      const lat = dE.n - (dE.n - dE.s) * j / DSEG, lon = dE.w + (dE.e - dE.w) * k / DSEG, [x, z] = xz(lat, lon);
+      p.setXYZ(i, x, hAt(lat, lon) / U * ex, z); }
+    p.needsUpdate = true; dGeo.computeVertexNormals(); dGeo.computeBoundingSphere();
+  }
+  V3.resetDetail = () => { dMesh.visible = false; dKey = null; dLast = 0; };
+  async function detail() { // zove se iz frame(), najviše dvaput u sekundi
+    const now = performance.now(); if (dBusy || now - dLast < 500 || !baseKey) return; dLast = now;
+    const d = cam.position.distanceTo(ctr.target);
+    if (d > 90) { dMesh.visible = false; return; }
+    const tLon = m.w + (ctr.target.x + Wd / 2) / Wd * (m.e - m.w), tLat = m.n - (ctr.target.z + Hd / 2) / Hd * (m.n - m.s);
+    const cx = Math.round(tLon / (DW / 2)) * DW / 2, cy = Math.round(tLat / (DH / 2)) * DH / 2;
+    const key = `${baseKey}|${cx.toFixed(3)}|${cy.toFixed(3)}`;
+    if (key === dKey) { dMesh.visible = true; return; }
+    const E = { w: cx - DW / 2, e: cx + DW / 2, s: cy - DH / 2, n: cy + DH / 2, W: DPX, H: Math.round(DPX * DH * ky / (DW * kx)) };
+    dBusy = true;
+    try {
+      let t = dCache.get(key);
+      if (!t) {
+        const src = await BASES[baseKey][4](E); t = new THREE.CanvasTexture(src);
+        t.anisotropy = R.capabilities.getMaxAnisotropy(); t.encoding = THREE.sRGBEncoding;
+        dCache.set(key, t); if (dCache.size > 4) { const [k0, t0] = dCache.entries().next().value; dCache.delete(k0); t0.dispose(); }
+      }
+      if (!key.startsWith(baseKey + '|')) return; // u međuvremenu promijenjena podloga
+      dE = E; dKey = key; dHeights(); dMesh.material.map = t; dMesh.material.needsUpdate = true; dMesh.visible = true;
+    } catch (e) { console.warn('detalj', e); dMesh.visible = false; }
+    finally { dBusy = false; }
+  }
   const ctr = new THREE.OrbitControls(cam, R.domElement);
-  ctr.enableDamping = true; ctr.maxPolarAngle = Math.PI * 0.47; ctr.minDistance = 3; ctr.maxDistance = 500;
+  ctr.enableDamping = true; ctr.maxPolarAngle = Math.PI * 0.47; ctr.minDistance = 1.5; ctr.maxDistance = 500;
   // hidranti kao stupići s kuglom
   const hydG = new THREE.Group(); scene.add(hydG);
   const COL = { Ispravan: 0xdd0000, Neispravan: 0x555555, Zaključan: 0xe07b00 };
@@ -1047,6 +1086,7 @@ async function init3d() {
       myG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: c, linewidth: 3 })));
     }
     V3.onEx?.(ex);
+    dHeights();
   }
   applyEx();
   $('v3ex').oninput = e => { ex = +e.target.value; $('v3exv').textContent = String(ex).replace('.', ',') + '×'; applyEx(); };
@@ -1057,7 +1097,7 @@ async function init3d() {
     if ($('v3d').style.display === 'none') { V3.raf = null; return; }
     const w = el.clientWidth, h = el.clientHeight;
     if (R.domElement.width !== Math.floor(w * R.getPixelRatio())) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-    ctr.update(); R.render(scene, cam);
+    ctr.update(); detail(); R.render(scene, cam);
     labs.forEach((p, i) => { const [x, z] = xz(p[0], p[1]); v.set(x, hAt(p[0], p[1]) / U * ex + 0.5, z); const d = v.distanceTo(cam.position); v.project(cam);
       const n = labNodes[i], show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && (p[3] === 'town' || d < (p[3] === 'peak' ? 60 : 120));
       n.style.display = show ? '' : 'none'; if (show) { n.style.left = (v.x + 1) / 2 * w + 'px'; n.style.top = (1 - v.y) / 2 * h + 'px'; } });
