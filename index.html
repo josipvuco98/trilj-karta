@@ -94,7 +94,7 @@ header button.on{background:#fff;color:var(--red);font-weight:600}
   <div class="row"><span class="dot" style="background:#d00">H</span>Hidrant DVD: krug nadzemni, kvadrat podzemni, žuti obrub = provjeriti lokaciju</div>
   <div class="row"><span class="dot" style="background:#0a6ed1">V</span>Izvor / točka vode (OSM)</div>
   <div class="row"><span class="sw" style="border-color:#e6007e;border-top-width:5px"></span>Moj put (boja prema vrsti)</div>
-  <div class="small" style="margin-top:10px">Podloge s oznakom (internet) rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije. „Satelit” je najkorisniji za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</div>
+  <div class="small" style="margin-top:10px">Zadana podloga je službena topografska karta DGU 1:25.000: na njoj su šumski putevi i staze (crne crtkane linije), izvori i bunari (plavi krugovi). Podloge s oznakom (internet) rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije. „Satelit” je najkorisniji za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</div>
 </aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -108,15 +108,19 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const $ = id => document.getElementById(id);
 
 // ---------- karta i podloge ----------
-const map = L.map('map', { zoomControl: true }).setView([43.618, 16.723], 13);
+const map = L.map('map', { zoomControl: true, minZoom: 10 }).setView([43.618, 16.723], 13);
 const vec = L.layerGroup(); // ugrađena karta iz OSM podataka (radi i bez interneta za podloge)
+const DGU = '© <a href="https://geoportal.dgu.hr" target="_blank" rel="noopener">DGU</a>, otvorena dozvola';
+const tk25 = L.tileLayer('tiles/tk25/{z}/{x}/{y}.jpg', { tileSize: 1024, zoomOffset: -2, minNativeZoom: 12, maxNativeZoom: 15, maxZoom: 19, bounds: [[43.49, 16.55], [43.72, 17.0]], attribution: 'Topografska karta 1:25.000 ' + DGU });
 const base = {
+  'DGU topografska 1:25.000': tk25,
   'Ugrađena karta': vec,
+  'DGU ortofoto 2023 (internet)': L.tileLayer.wms('https://geoportal.dgu.hr/services/inspire/orthophoto_2023/wms', { layers: 'OI.OrthoimageCoverage', format: 'image/jpeg', version: '1.3.0', crs: L.CRS.EPSG4326, maxZoom: 20, attribution: 'Ortofoto 2023 ' + DGU }),
   'Topografska (internet)': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap, © OpenStreetMap' }),
   'Satelit (internet)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }),
   'Karta OSM (internet)': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
 };
-vec.addTo(map);
+tk25.addTo(map);
 
 const cv = L.canvas({ padding: .3, tolerance: 6 });
 const gTracks = L.layerGroup().addTo(map);
