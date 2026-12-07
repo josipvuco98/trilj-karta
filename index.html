@@ -37,6 +37,7 @@ header button.on{background:#fff;color:var(--red);font-weight:600}
 .pf .bt button{flex:1;height:38px;border-radius:6px;border:0;font-size:15px;cursor:pointer}
 .pf .save{background:var(--red);color:#fff}.pf .del{background:#eee}
 .small{font-size:12px;color:var(--mute)}
+.leaflet-control-layers-toggle,.leaflet-retina .leaflet-control-layers-toggle{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5z'/%3E%3Cpath d='m2 12 10 5 10-5M2 16l10 5 10-5'/%3E%3C/svg%3E")!important;background-size:26px 26px!important}
 </style>
 </head>
 <body>
@@ -151,7 +152,7 @@ function drawOSM(d) {
     const isH = kind === 'fire_hydrant', isW = /water|spring|well|pond|suction|reservoir/.test(kind);
     if (!isH && !isW && !/fire_station|helipad/.test(kind)) continue;
     const extra = [t['fire_hydrant:type'] && 'tip: ' + t['fire_hydrant:type'], t['fire_hydrant:diameter'] && 'promjer: ' + t['fire_hydrant:diameter'], t.couplings && 'spojnice: ' + t.couplings, t.pressure && 'tlak: ' + t.pressure, t.capacity && 'kapacitet: ' + t.capacity, t.seasonal === 'yes' && 'sezonski', t.intermittent === 'yes' && 'povremen'].filter(Boolean);
-    const icon = isH ? pin('#d00', 'H') : isW ? pin('#0a6ed1', 'V') : kind === 'helipad' ? pin('#333', 'He') : pin('#c8102e', 'DVD');
+    const icon = isH ? pin('#d00', 'H') : isW ? pin('#0a6ed1', 'V') : kind === 'helipad' ? pin('#333', 'He') : pin('#c8102e', 'D');
     L.marker([lat, lon], { icon }).bindPopup(`<b>${esc(WLAB[kind] || kind)}</b>${t.name ? ' – ' + esc(t.name) : ''}<br>${esc(extra.join(', '))}${extra.length ? '<br>' : ''}${navLink(lat, lon)}<br><span class="small">izvor: OpenStreetMap</span>`).addTo(isH ? gHyd : gWater);
     isH ? nH++ : isW && nW++;
   }
