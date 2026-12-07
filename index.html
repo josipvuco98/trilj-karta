@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Karta Trilj – DVD</title>
+<meta name="claude:search" content="Interaktivna karta za vatrogasce sa šumskim putevima, hidrantima i izvorima vode. Korisnik ucrtava vlastite puteve i oznake ili ih snima GPS-om, a podaci se spremaju u pregledniku. Slično terenskoj ili topografskoj karti.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
 <style>
 :root{--red:#c8102e;--ink:#1b1b1b;--bg:#fff;--mute:#666}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink)}
-#map{position:absolute;inset:52px 0 0 0}
+#map{position:absolute;inset:52px 0 0 0;background:#f4f1ea}
+.plc span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font-weight:600;color:#333;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 header{position:absolute;top:0;left:0;right:0;height:52px;background:var(--red);color:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;z-index:1000}
 header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;height:38px;padding:0 12px;font-size:15px;cursor:pointer}
@@ -47,9 +49,8 @@ header button.on{background:#fff;color:var(--red);font-weight:600}
 <div id="rec">● Snimam put… <span id="recInfo"></span> · dodirni za kraj</div>
 
 <aside id="panel">
-  <h2>Podaci iz OpenStreetMapa</h2>
+  <h2>Podaci (OpenStreetMap)</h2>
   <div id="status">Učitavam…</div>
-  <button id="bReload">Osvježi OSM podatke</button>
 
   <h2>Ucrtaj sam</h2>
   <div class="small">Alati za crtanje su lijevo na karti: linija = novi put, oznaka = hidrant, izvor vode itd. Dodirni ucrtano za naziv, vrstu i bilješku.</div>
@@ -71,7 +72,7 @@ header button.on{background:#fff;color:var(--red);font-weight:600}
   <div class="row"><span class="dot" style="background:#d00">H</span>Hidrant (OSM)</div>
   <div class="row"><span class="dot" style="background:#0a6ed1">V</span>Izvor / točka vode (OSM)</div>
   <div class="row"><span class="sw" style="border-color:#e6007e;border-top-width:5px"></span>Moj put (boja prema vrsti)</div>
-  <div class="small" style="margin-top:10px">Podloga „Satelit” je najkorisnija za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</div>
+  <div class="small" style="margin-top:10px">Podloge s oznakom (internet) rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije. „Satelit” je najkorisniji za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</div>
 </aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -86,91 +87,98 @@ const $ = id => document.getElementById(id);
 
 // ---------- karta i podloge ----------
 const map = L.map('map', { zoomControl: true }).setView([43.618, 16.723], 13);
+const vec = L.layerGroup(); // ugrađena karta iz OSM podataka (radi i bez interneta za podloge)
 const base = {
-  'Karta (OSM)': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
-  'Topografska': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap, © OpenStreetMap' }),
-  'Satelit': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }),
+  'Ugrađena karta': vec,
+  'Topografska (internet)': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap, © OpenStreetMap' }),
+  'Satelit (internet)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }),
+  'Karta OSM (internet)': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
 };
-base['Topografska'].addTo(map);
-const satLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
+vec.addTo(map);
 
-const cv = L.canvas({ padding: .3 });
+const cv = L.canvas({ padding: .3, tolerance: 6 });
 const gTracks = L.layerGroup().addTo(map);
 const gPaths = L.layerGroup();
 const gHyd = L.layerGroup().addTo(map);
 const gWater = L.layerGroup().addTo(map);
+const gPlaces = L.layerGroup().addTo(map);
 const gMy = L.featureGroup().addTo(map);
 L.control.layers(base, {
-  'Šumski putevi (OSM)': gTracks, 'Pješačke staze (OSM)': gPaths,
-  'Hidranti (OSM)': gHyd, 'Izvori i točke vode (OSM)': gWater,
-  'Moji putevi i oznake': gMy, 'Nazivi mjesta (uz satelit)': satLabels,
+  'Šumski putevi': gTracks, 'Pješačke staze': gPaths,
+  'Hidranti': gHyd, 'Izvori i točke vode': gWater, 'Nazivi mjesta': gPlaces,
+  'Moji putevi i oznake': gMy,
 }, { position: 'topright' }).addTo(map);
 L.control.scale({ imperial: false }).addTo(map);
 
 const pin = (bg, t) => L.divIcon({ className: '', html: `<div class="pin" style="background:${bg}">${t}</div>`, iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -12] });
 const navLink = (lat, lon) => `<a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}" target="_blank" rel="noopener">Navigiraj</a> · <span class="small">${lat.toFixed(5)}, ${lon.toFixed(5)}</span>`;
+const lenKm = ll => { let km = 0; for (let i = 1; i < ll.length; i++) km += map.distance(ll[i - 1], ll[i]) / 1000; return km; };
 
-// ---------- OSM podaci (Overpass) ----------
-const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-const Q = `[out:json][timeout:120][bbox:${BBOX.join(',')}];
-(node["emergency"="fire_hydrant"];
- node["emergency"~"^(water_tank|suction_point|fire_water_pond|water_point)$"];
- node["natural"="spring"]; node["amenity"~"^(water_point|drinking_water)$"]; node["man_made"~"^(water_well|water_tank|reservoir_covered)$"];
- way["highway"~"^(track|path|bridleway)$"];);
-out geom;`;
+// ---------- OSM podaci (ugrađeni, osvježava ih GitHub jednom tjedno) ----------
 const TT = { grade1: ['#6b3d14', 4, null, 'asfalt/beton ili tvrdo nabijeno'], grade2: ['#6b3d14', 3.5, null, 'tvrda podloga s ponešto zemlje'], grade3: ['#b5651d', 3, null, 'makadam, mješavina'], grade4: ['#e0a050', 3, '8 5', 'uglavnom zemlja/trava'], grade5: ['#e0a050', 2.5, '4 5', 'meka podloga, trava'] };
-const WLAB = { fire_hydrant: 'Hidrant', water_tank: 'Spremnik vode', suction_point: 'Usisno mjesto', fire_water_pond: 'Protupožarni bazen', water_point: 'Točka vode', spring: 'Izvor', drinking_water: 'Pitka voda', water_well: 'Bunar', reservoir_covered: 'Vodosprema' };
+const WLAB = { fire_hydrant: 'Hidrant', water_tank: 'Spremnik vode', suction_point: 'Usisno mjesto', fire_water_pond: 'Protupožarni bazen', water_point: 'Točka vode', spring: 'Izvor', drinking_water: 'Pitka voda', water_well: 'Bunar', reservoir_covered: 'Vodosprema', fire_station: 'Vatrogasni dom', helipad: 'Heliodrom', defibrillator: 'Defibrilator', assembly_point: 'Zborno mjesto' };
+const LANDC = { forest: '#b9d8a6', scrub: '#d3e3b4', grass: '#e2edc4', res: '#e4dfda', farm: '#eef0d5', rock: '#e2ddd6' };
+const PLS = { town: 17, village: 14, suburb: 13, hamlet: 12, locality: 11, isolated_dwelling: 11, peak: 11 };
+const PLZ = { town: 10, village: 12, suburb: 13, hamlet: 14, locality: 15, isolated_dwelling: 15, peak: 14 };
+const gBld = L.layerGroup();
+let placeMk = [];
 
-function drawOSM(data, when) {
-  [gTracks, gPaths, gHyd, gWater].forEach(g => g.clearLayers());
-  let nH = 0, nW = 0, kmT = 0, kmP = 0;
-  for (const e of data.elements || []) {
-    const t = e.tags || {};
-    if (e.type === 'node') {
-      const isH = t.emergency === 'fire_hydrant';
-      const kind = t.emergency || t.natural || t.amenity || t.man_made;
-      const extra = [t['fire_hydrant:type'] && 'tip: ' + t['fire_hydrant:type'], t['fire_hydrant:diameter'] && 'promjer: ' + t['fire_hydrant:diameter'], t.couplings && 'spojnice: ' + t.couplings, t.pressure && 'tlak: ' + t.pressure, t.capacity && 'kapacitet: ' + t.capacity, t.seasonal === 'yes' && 'sezonski', t.intermittent === 'yes' && 'povremen'].filter(Boolean);
-      L.marker([e.lat, e.lon], { icon: isH ? pin('#d00', 'H') : pin('#0a6ed1', 'V') })
-        .bindPopup(`<b>${esc(WLAB[kind] || kind)}</b>${t.name ? ' – ' + esc(t.name) : ''}<br>${esc(extra.join(', '))}${extra.length ? '<br>' : ''}${navLink(e.lat, e.lon)}<br><span class="small">izvor: OpenStreetMap</span>`)
-        .addTo(isH ? gHyd : gWater);
-      isH ? nH++ : nW++;
-    } else if (e.geometry) {
-      const ll = e.geometry.map(p => [p.lat, p.lon]);
-      let km = 0; for (let i = 1; i < ll.length; i++) km += map.distance(ll[i - 1], ll[i]) / 1000;
-      if (t.highway === 'track') {
-        const s = TT[t.tracktype] || ['#c08a4a', 3, '2 5', 'kvaliteta nije upisana'];
-        L.polyline(ll, { renderer: cv, color: s[0], weight: s[1], dashArray: s[2] })
-          .bindPopup(`<b>Šumski put</b>${t.name ? ' – ' + esc(t.name) : ''}<br>${esc(t.tracktype || '')} ${esc(s[3])}${t.surface ? '<br>podloga: ' + esc(t.surface) : ''}${t.access === 'no' || t.motor_vehicle === 'no' ? '<br><span class="warn">zabranjen promet vozilima</span>' : ''}<br><span class="small">${km.toFixed(2)} km · OSM</span>`)
-          .addTo(gTracks);
-        kmT += km;
-      } else {
-        L.polyline(ll, { renderer: cv, color: '#555', weight: 2, dashArray: '2 4' })
-          .bindPopup(`<b>Staza</b>${t.name ? ' – ' + esc(t.name) : ''}<br><span class="small">${km.toFixed(2)} km · OSM</span>`).addTo(gPaths);
-        kmP += km;
-      }
+function drawOSM(d) {
+  // podloga
+  for (const [k, g] of d.land) L.polygon(g, { renderer: cv, stroke: false, fillColor: LANDC[k], fillOpacity: 1, interactive: false }).addTo(vec);
+  for (const [g] of d.water_a) L.polygon(g, { renderer: cv, stroke: false, fillColor: '#9fc8ec', fillOpacity: 1, interactive: false }).addTo(vec);
+  for (const g of d.bld) L.polygon(g, { renderer: cv, color: '#b9a99a', weight: .5, fillColor: '#d6cbc0', fillOpacity: 1, interactive: false }).addTo(gBld);
+  vec.addLayer(gBld);
+  for (const [k, g, t] of d.water_l) L.polyline(g, { renderer: cv, color: '#6aa9dd', weight: k === 'river' ? 6 : 2 }).bindTooltip(esc(t.name || (k === 'river' ? 'Rijeka' : 'Potok')), { sticky: true }).addTo(vec);
+  for (const cls of ['minor', 'major']) for (const [c, g, t] of d.roads) if (c === cls) {
+    L.polyline(g, { renderer: cv, color: '#999', weight: cls === 'major' ? 7 : 5, interactive: false }).addTo(vec);
+    L.polyline(g, { renderer: cv, color: cls === 'major' ? '#f9d26b' : '#fff', weight: cls === 'major' ? 5 : 3.5 }).bindTooltip(esc(t.name || t.ref || 'Cesta'), { sticky: true }).addTo(vec);
+  }
+  // šumski putevi i staze
+  let kmT = 0, kmP = 0, nH = 0, nW = 0;
+  for (const [c, g, t] of d.roads) {
+    if (c === 'track') {
+      const s = TT[t.tracktype] || ['#c08a4a', 3, '2 5', 'kvaliteta nije upisana'], km = lenKm(g); kmT += km;
+      L.polyline(g, { renderer: cv, color: s[0], weight: s[1], dashArray: s[2] })
+        .bindPopup(`<b>Šumski put</b>${t.name ? ' – ' + esc(t.name) : ''}<br>${esc(t.tracktype || '')} ${esc(s[3])}${t.surface ? '<br>podloga: ' + esc(t.surface) : ''}${t.access === 'no' || t.motor_vehicle === 'no' ? '<br><span class="warn">zabranjen promet vozilima</span>' : ''}<br><span class="small">${km.toFixed(2)} km · OSM</span>`).addTo(gTracks);
+    } else if (c === 'path') {
+      const km = lenKm(g); kmP += km;
+      L.polyline(g, { renderer: cv, color: '#555', weight: 2, dashArray: '2 4' }).bindPopup(`<b>Staza</b>${t.name ? ' – ' + esc(t.name) : ''}<br><span class="small">${km.toFixed(2)} km · OSM</span>`).addTo(gPaths);
     }
   }
-  $('status').innerHTML = `Šumski putevi: <b>${kmT.toFixed(0)} km</b><br>Staze: <b>${kmP.toFixed(0)} km</b><br>Hidranti: <b>${nH}</b>${nH === 0 ? ' <span class="warn">– u OSM-u nema ucrtanih hidranata za ovo područje, ucrtaj ih sam.</span>' : nH < 30 ? ' <span class="warn">– vjerojatno nepotpuno, nadopuni sam.</span>' : ''}<br>Izvori/točke vode: <b>${nW}</b><br><span class="small">Stanje: ${esc(when)}</span>`;
-}
-
-async function loadOSM(force) {
-  const c = ls.get(K_OSM);
-  if (c && !force) { drawOSM(c.data, new Date(c.t).toLocaleString('hr-HR') + ' (spremljeno)'); return; }
-  $('status').textContent = 'Dohvaćam podatke iz OpenStreetMapa… (može potrajati do minute)';
-  for (const url of SERVERS) {
-    try {
-      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(Q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (!r.ok) throw new Error(r.status);
-      const data = await r.json();
-      ls.set(K_OSM, { t: Date.now(), data });
-      drawOSM(data, new Date().toLocaleString('hr-HR'));
-      return;
-    } catch (e) { console.warn('Overpass', url, e); }
+  // hidranti, voda i ostalo
+  for (const [lat, lon, kind, t] of d.poi) {
+    const isH = kind === 'fire_hydrant', isW = /water|spring|well|pond|suction|reservoir/.test(kind);
+    if (!isH && !isW && !/fire_station|helipad/.test(kind)) continue;
+    const extra = [t['fire_hydrant:type'] && 'tip: ' + t['fire_hydrant:type'], t['fire_hydrant:diameter'] && 'promjer: ' + t['fire_hydrant:diameter'], t.couplings && 'spojnice: ' + t.couplings, t.pressure && 'tlak: ' + t.pressure, t.capacity && 'kapacitet: ' + t.capacity, t.seasonal === 'yes' && 'sezonski', t.intermittent === 'yes' && 'povremen'].filter(Boolean);
+    const icon = isH ? pin('#d00', 'H') : isW ? pin('#0a6ed1', 'V') : kind === 'helipad' ? pin('#333', 'He') : pin('#c8102e', 'DVD');
+    L.marker([lat, lon], { icon }).bindPopup(`<b>${esc(WLAB[kind] || kind)}</b>${t.name ? ' – ' + esc(t.name) : ''}<br>${esc(extra.join(', '))}${extra.length ? '<br>' : ''}${navLink(lat, lon)}<br><span class="small">izvor: OpenStreetMap</span>`).addTo(isH ? gHyd : gWater);
+    isH ? nH++ : isW && nW++;
   }
-  if (c) drawOSM(c.data, new Date(c.t).toLocaleString('hr-HR') + ' (spremljeno, osvježavanje nije uspjelo)');
-  else $('status').innerHTML = '<span class="warn">OSM podaci se trenutno ne mogu dohvatiti (nema interneta ili je poslužitelj zauzet). Pokušaj „Osvježi” kasnije.</span>';
+  // nazivi mjesta
+  placeMk = d.place.map(([lat, lon, name, k]) => [PLZ[k] || 15, L.marker([lat, lon], { interactive: false, icon: L.divIcon({ className: 'plc', html: `<span style="font-size:${PLS[k] || 11}px">${k === 'peak' ? '▲ ' : ''}${esc(name)}</span>`, iconSize: [0, 0] }) })]);
+  zoomVis();
+  $('status').innerHTML = `Šumski putevi: <b>${kmT.toFixed(0)} km</b><br>Staze: <b>${kmP.toFixed(0)} km</b><br>Hidranti: <b>${nH}</b>${nH === 0 ? ' <span class="warn">– u OpenStreetMapu nema ucrtanih hidranata za ovo područje, ucrtaj ih sam.</span>' : nH < 30 ? ' <span class="warn">– vjerojatno nepotpuno, nadopuni sam.</span>' : ''}<br>Izvori/točke vode: <b>${nW}</b><br><span class="small">Stanje podataka: ${esc(d.t ? new Date(d.t).toLocaleDateString('hr-HR') : '?')}. Osvježavaju se automatski jednom tjedno.</span>`;
 }
-$('bReload').onclick = () => loadOSM(true);
+function zoomVis() {
+  const z = map.getZoom();
+  for (const [mz, m] of placeMk) (z >= mz) ? gPlaces.addLayer(m) : gPlaces.removeLayer(m);
+  z >= 14 ? vec.addLayer(gBld) : vec.removeLayer(gBld);
+}
+map.on('zoomend', zoomVis);
+
+async function loadOSM() {
+  try {
+    const r = await fetch('data/osm.json');
+    if (!r.ok) throw new Error(r.status);
+    const reader = r.body.getReader(); const parts = []; let got = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $('status').textContent = `Učitavam kartu… ${(got / 1e6).toFixed(1)} MB`; }
+    drawOSM(JSON.parse(await new Blob(parts).text()));
+  } catch (e) {
+    console.warn(e);
+    $('status').innerHTML = '<span class="warn">Podaci karte se nisu učitali. Provjeri internet i osvježi stranicu.</span>';
+  }
+}
 
 // ---------- moji podaci ----------
 const LT = { put: ['Šumski put (vozilo prolazi)', '#e6007e', null], uski: ['Uski put (samo terenac/pješice)', '#ff7f00', '10 6'], prosjeka: ['Protupožarna prosjeka', '#1a9e1a', null], neprohodno: ['Neprohodno / zatvoreno', '#000', '4 6'] };
@@ -294,8 +302,7 @@ $('fImp').onchange = async ev => {
 };
 
 $('bPanel').onclick = () => { $('panel').classList.toggle('open'); $('bPanel').classList.toggle('on'); };
-map.on('baselayerchange', e => e.name === 'Satelit' ? satLabels.addTo(map) : map.removeLayer(satLabels));
-loadOSM(false);
+loadOSM();
 }
 </script>
 </body>
