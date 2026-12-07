@@ -2,7 +2,7 @@ name: Preuzmi DGU ortofoto
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-w174qd]
+    branches: [claude/ortofoto-ostri-1796680518]
     paths: [scripts/orto_tiles.py, .github/workflows/orto.yml]
 permissions:
   contents: write
@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/orto_tiles.py 11,12,13,14 && du -sh tiles/orto && find tiles/orto -name '*.jpg' | wc -l
+      - run: python3 scripts/orto_tiles.py 11,12,13,14,15 && du -sh tiles/orto && find tiles/orto -name '*.jpg' | wc -l
       - run: |
           python3 scripts/offline_manifest.py
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
