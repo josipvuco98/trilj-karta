@@ -2,99 +2,314 @@
 <html lang="hr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
 <title>Karta Trilj – DVD</title>
 <meta name="claude:search" content="Interaktivna karta za vatrogasce sa šumskim putevima, hidrantima i izvorima vode. Korisnik ucrtava vlastite puteve i oznake ili ih snima GPS-om, a podaci se spremaju u pregledniku. Slično terenskoj ili topografskoj karti.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
 <style>
-:root{--red:#c8102e;--ink:#1b1b1b;--bg:#fff;--mute:#666}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink)}
-#map{position:absolute;inset:52px 0 0 0;background:#f4f1ea}
-.plc span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font-weight:600;color:#333;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
-header{position:absolute;top:0;left:0;right:0;height:52px;background:var(--red);color:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;z-index:1000}
-header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;height:38px;padding:0 12px;font-size:15px;cursor:pointer}
-header button.on{background:#fff;color:var(--red);font-weight:600}
-#panel{position:absolute;top:52px;right:0;width:min(340px,100%);max-height:calc(100% - 52px);overflow:auto;background:var(--bg);z-index:1001;box-shadow:-2px 0 12px rgba(0,0,0,.25);padding:12px 14px 20px;display:none}
-#panel.open{display:block}
-#panel h2{font-size:15px;margin:16px 0 6px}
-#panel h2:first-child{margin-top:0}
-#panel button,#panel label.btn{display:block;width:100%;margin:6px 0;height:44px;border:1px solid #ccc;border-radius:8px;background:#f6f6f6;font-size:15px;cursor:pointer;text-align:center;line-height:42px}
-#panel .row{display:flex;align-items:center;gap:8px;margin:5px 0}
-.sw{width:26px;height:0;border-top:4px solid;flex:none}
-.dot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px #0005;color:#fff;font:700 11px/14px sans-serif;text-align:center}
-#status{font-size:13px;color:var(--mute);background:#f3f3f3;border-radius:8px;padding:8px 10px}
-#status b{color:var(--ink)}
-.warn{color:#a00;font-weight:600}
-#rec{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;z-index:1000;background:var(--red);color:#fff;border-radius:24px;padding:10px 18px;font-weight:600;display:none;box-shadow:0 2px 10px #0006;cursor:pointer}
-.hp{width:26px!important;height:26px!important;border:2px solid #fff;box-shadow:0 1px 4px #0008;color:#fff;font:700 13px/22px sans-serif;text-align:center;border-radius:50%}
-.hp.pod{border-radius:5px}.hp.sus{outline:3px dashed #f5b800;outline-offset:1px}
-.flt{display:flex;flex-wrap:wrap;gap:6px}.flt label{display:flex;align-items:center;gap:6px;border:1px solid #ccc;border-radius:20px;padding:6px 10px;font-size:14px;cursor:pointer;user-select:none}
-.flt input{width:18px;height:18px;margin:0}
-#hq{width:100%;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:8px;margin:6px 0}
-#hmiss li{margin:4px 0}#hmiss button{display:inline;width:auto;height:30px;line-height:28px;padding:0 10px;margin:2px 0 0;font-size:13px}
-#pickHint{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:1002;background:#111;color:#fff;border-radius:20px;padding:8px 16px;display:none}
-.pin{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0008;color:#fff;font:700 12px/20px sans-serif;text-align:center;width:24px!important;height:24px!important}
-.pf label{display:block;font-size:12px;color:var(--mute);margin-top:6px}
-.pf input,.pf select,.pf textarea{width:100%;font-size:16px;padding:6px;border:1px solid #bbb;border-radius:6px}
-.pf textarea{height:60px}
-.pf .bt{display:flex;gap:6px;margin-top:8px}
-.pf .bt button{flex:1;height:38px;border-radius:6px;border:0;font-size:15px;cursor:pointer}
-.pf .save{background:var(--red);color:#fff}.pf .del{background:#eee}
-.small{font-size:12px;color:var(--mute)}
-.leaflet-control-layers-toggle,.leaflet-retina .leaflet-control-layers-toggle{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5z'/%3E%3Cpath d='m2 12 10 5 10-5M2 16l10 5 10-5'/%3E%3C/svg%3E")!important;background-size:26px 26px!important}
+/* ---------- sustav: boje, materijali, tipografija ---------- */
+:root{
+  --accent:#d70015; --tint:#007aff; --green:#248a3d; --orange:#c93400;
+  --label:#000; --label2:rgba(60,60,67,.62); --label3:rgba(60,60,67,.32);
+  --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2);
+  --bg2:#f2f2f7; --card:#fff;
+  --glass:rgba(250,250,252,.72); --glass-thick:rgba(242,242,247,.84); --hair:rgba(0,0,0,.08); --edge:rgba(255,255,255,.55);
+  --sh-s:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.10);
+  --sh-l:0 2px 6px rgba(0,0,0,.06),0 16px 48px rgba(0,0,0,.18);
+  --r-s:10px; --r-m:14px; --r-l:22px;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --bar-h:56px; --bar-top:calc(var(--safe-t) + 10px);
+  --map-top:calc(var(--bar-top) + var(--bar-h) + 10px);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{
+  --accent:#ff453a; --tint:#0a84ff; --green:#30d158; --orange:#ff9f0a;
+  --label:#fff; --label2:rgba(235,235,245,.62); --label3:rgba(235,235,245,.3);
+  --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32);
+  --bg2:#1c1c1e; --card:#2c2c2e;
+  --glass:rgba(36,36,38,.72); --glass-thick:rgba(28,28,30,.86); --hair:rgba(255,255,255,.08); --edge:rgba(255,255,255,.12);
+  --sh-s:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.35);
+  --sh-l:0 2px 6px rgba(0,0,0,.3),0 16px 48px rgba(0,0,0,.5);
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg2);color:var(--label);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--tint) 60%,transparent);outline-offset:2px}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:var(--sh-s),inset 0 .5px 0 var(--edge),0 0 0 .5px var(--hair)}
+.small{font-size:13px;color:var(--label2);letter-spacing:-.005em}
+.warn{color:var(--accent);font-weight:600}
+
+/* ---------- karta preko cijelog zaslona ---------- */
+#map{position:absolute;inset:0;background:#f4f1ea}
+@media (prefers-color-scheme:dark){#map{background:#2a2a2a}}
+.leaflet-container{font:inherit}
+.leaflet-top{top:var(--map-top)}
+.leaflet-bottom{bottom:var(--safe-b)}
+.leaflet-top .leaflet-control{margin-top:0}
+.leaflet-left .leaflet-control{margin-left:max(10px,env(safe-area-inset-left))}
+.leaflet-right .leaflet-control{margin-right:max(10px,env(safe-area-inset-right))}
+.leaflet-top.leaflet-right{transition:transform .45s cubic-bezier(.2,.9,.25,1)}
+.plc span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font-weight:600;letter-spacing:-.01em;color:#2b2b2b;
+  text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 6px rgba(255,255,255,.9)}
+
+/* ---------- gornja traka (plutajući sloj) ---------- */
+#bar{position:fixed;z-index:1000;top:var(--bar-top);left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));
+  height:var(--bar-h);border-radius:18px;display:flex;align-items:center;gap:6px;padding:0 8px 0 10px}
+.brand{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+.mark{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(180deg,#ff3b30,#c8102e);box-shadow:inset 0 .5px 0 rgba(255,255,255,.45),0 1px 3px rgba(200,16,46,.4)}
+.mark svg{width:19px;height:19px}
+.brand h1{margin:0;font-size:17px;line-height:1.15;font-weight:650;letter-spacing:-.022em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{margin:0;font-size:12px;line-height:1.2;color:var(--label2);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{flex:none;width:44px;height:44px;border:0;border-radius:13px;background:transparent;color:var(--tint);display:grid;place-items:center;cursor:pointer;
+  transition:transform .12s ease-out,background-color .2s}
+.ib svg{width:22px;height:22px}
+.ib:hover{background:var(--fill)}
+.ib:active{transform:scale(.92);background:var(--fill2);transition-duration:60ms}
+.ib.on{background:var(--tint);color:#fff}
+
+/* ---------- list (bottom sheet na mobitelu, plutajuća kartica na računalu) ---------- */
+#scrim{position:fixed;inset:0;z-index:1001;background:#000;opacity:0;pointer-events:none}
+#panel{position:fixed;z-index:1002;left:0;right:0;bottom:0;height:calc(100% - var(--safe-t) - 10px);
+  display:flex;flex-direction:column;border-radius:var(--r-l) var(--r-l) 0 0;visibility:hidden;will-change:transform;
+  background:var(--glass-thick);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);
+  box-shadow:var(--sh-l),inset 0 .5px 0 var(--edge),0 0 0 .5px var(--hair);transform:translateY(110%)}
+#panel.vis{visibility:visible}
+.sh-head{flex:none;padding:6px 16px 8px;touch-action:none;cursor:grab;user-select:none}
+.sh-head:active{cursor:grabbing}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--label3);margin:0 auto 8px}
+.sh-title{display:flex;align-items:center;gap:8px}
+.sh-title h2{flex:1;margin:0;font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.025em}
+.x{width:30px;height:30px;border:0;border-radius:50%;background:var(--fill);color:var(--label2);display:grid;place-items:center;cursor:pointer;transition:transform .12s ease-out}
+.x:active{transform:scale(.9);background:var(--fill2)}
+.x svg{width:12px;height:12px}
+.sh-body{flex:1;overflow:auto;overscroll-behavior:contain;padding:4px 16px calc(24px + var(--safe-b));-webkit-overflow-scrolling:touch}
+@media (min-width:720px){
+  #panel{left:auto;right:max(10px,env(safe-area-inset-right));top:var(--map-top);bottom:auto;width:372px;height:auto;max-height:calc(100% - var(--map-top) - 16px);
+    border-radius:var(--r-l);transform:translateX(calc(100% + 24px))}
+  .sh-head{cursor:default;touch-action:auto;padding-top:14px}
+  .grab{display:none}
+  body.panel-open .leaflet-top.leaflet-right{transform:translateX(-382px)}
+}
+
+/* grupirani odjeljci */
+.sec{margin:18px 0 0}
+.sec:first-child{margin-top:6px}
+.sec>h3{margin:0 4px 7px;font-size:13px;line-height:1.3;font-weight:600;letter-spacing:.01em;color:var(--label2);text-transform:uppercase}
+.foot{margin:7px 4px 0;font-size:13px;line-height:1.38;color:var(--label2)}
+.card{background:var(--card);border-radius:var(--r-m);overflow:hidden}
+.card>*+*{border-top:.5px solid var(--sep)}
+.kv{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:10px 14px;font-size:15px}
+.kv b{font-weight:600;font-variant-numeric:tabular-nums}
+.note{padding:10px 14px;font-size:13px;color:var(--label2)}
+.rowb{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:8px 14px;border:0;background:transparent;text-align:left;cursor:pointer;font-size:16px;letter-spacing:-.01em;transition:background-color .15s}
+.rowb:hover{background:var(--fill)}
+.rowb:active{background:var(--fill2);transition-duration:0s}
+.rowb .t{flex:1}
+.rowb .chev{color:var(--label3);width:8px;height:14px}
+.ico{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff}
+.ico svg{width:17px;height:17px}
+.ico.red{background:#ff3b30}.ico.blue{background:#007aff}.ico.green{background:#34c759}
+#bRec.on .ico{animation:breathe 1.6s ease-in-out infinite}
+#bRec.on .t{color:var(--accent);font-weight:600}
+
+/* pretraga + filteri */
+.search{position:relative;margin-bottom:10px}
+.search svg{position:absolute;left:10px;top:50%;width:16px;height:16px;transform:translateY(-50%);color:var(--label2);pointer-events:none}
+#hq{width:100%;height:38px;font-size:16px;padding:0 12px 0 34px;border:0;border-radius:var(--r-s);background:var(--fill);color:var(--label);outline:none;-webkit-appearance:none;appearance:none}
+#hq::placeholder{color:var(--label2)}
+#hq:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 35%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips label{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:5px 12px 5px 9px;border-radius:17px;
+  background:var(--card);box-shadow:0 0 0 .5px var(--sep);font-size:14px;font-weight:500;letter-spacing:-.01em;cursor:pointer;user-select:none;
+  transition:transform .12s ease-out,background-color .2s,color .2s,opacity .2s}
+.chips label:active{transform:scale(.95);transition-duration:60ms}
+.chips input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.chips label:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--tint) 60%,transparent);outline-offset:2px}
+.chips label:has(input:checked){background:color-mix(in srgb,var(--tint) 14%,var(--card));color:var(--tint);box-shadow:0 0 0 1px color-mix(in srgb,var(--tint) 45%,transparent)}
+.chips label:not(:has(input:checked)) .dot,.chips label:not(:has(input:checked)) .glyph{opacity:.35;filter:grayscale(1)}
+.chips label:not(:has(input:checked)){color:var(--label2)}
+.glyph{font-size:11px;width:14px;text-align:center}
+#hcnt{margin:10px 4px 0}
+#hmissW .card{margin-top:10px}
+#hmiss{list-style:none;margin:0;padding:0}
+#hmiss li{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:.5px solid var(--sep);font-size:14px}
+#hmiss li:first-child{border-top:0}
+#hmiss li>span{flex:1;min-width:0}
+#hmiss button{flex:none;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--fill);color:var(--tint);font-size:14px;font-weight:600;cursor:pointer;transition:transform .12s ease-out}
+#hmiss button:active{transform:scale(.95)}
+
+/* legenda */
+.lg{display:flex;align-items:center;gap:12px;min-height:40px;padding:8px 14px;font-size:14px;line-height:1.3}
+.sw{width:26px;height:0;border-top:4px solid;flex:none;border-radius:2px}
+.dot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.2);color:#fff;font:700 10px/14px -apple-system,system-ui,sans-serif;text-align:center}
+
+/* plutajuće obavijesti */
+.toast{position:fixed;z-index:1003;left:50%;display:flex;align-items:center;gap:10px;border-radius:24px;padding:0 8px 0 16px;height:48px;
+  color:#fff;background:rgba(28,28,30,.78);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:var(--sh-l),inset 0 .5px 0 rgba(255,255,255,.15);font-size:15px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;
+  opacity:0;visibility:hidden;transform:translate(-50%,var(--from,12px)) scale(.94);filter:blur(4px);
+  transition:opacity .25s,transform .45s cubic-bezier(.2,.9,.25,1),filter .3s,visibility 0s .45s}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0) scale(1);filter:none;transition-delay:0s}
+.toast .act{display:inline-grid;place-items:center;height:34px;padding:0 14px;border:0;border-radius:17px;background:rgba(255,255,255,.16);color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+.toast .act:active{background:rgba(255,255,255,.28)}
+#pickHint{top:var(--map-top);--from:-12px}
+#rec{bottom:calc(var(--safe-b) + 28px);cursor:pointer}
+#recInfo{color:rgba(255,255,255,.65);font-variant-numeric:tabular-nums}
+.pulse{width:10px;height:10px;border-radius:50%;background:#ff453a;box-shadow:0 0 0 0 rgba(255,69,58,.6);animation:ring 1.6s ease-out infinite}
+@keyframes ring{to{box-shadow:0 0 0 9px rgba(255,69,58,0)}}
+@keyframes breathe{50%{opacity:.55}}
+
+/* ---------- oznake na karti ---------- */
+.hp{width:26px!important;height:26px!important;border:2px solid #fff;box-shadow:0 0 0 .5px rgba(0,0,0,.3),0 2px 5px rgba(0,0,0,.3);color:#fff;font:700 12px/22px -apple-system,system-ui,sans-serif;text-align:center;border-radius:50%}
+.hp.pod{border-radius:7px}.hp.sus{outline:2.5px dashed #ffcc00;outline-offset:1.5px}
+.pin{border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 .5px rgba(0,0,0,.3),0 2px 5px rgba(0,0,0,.3);color:#fff;font:700 11px/20px -apple-system,system-ui,sans-serif;text-align:center;width:24px!important;height:24px!important}
+
+/* ---------- kontrole karte kao staklene tipke ---------- */
+.leaflet-bar,.leaflet-control-layers{border:0!important;border-radius:var(--r-m)!important;overflow:hidden;
+  background:var(--glass-thick)!important;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:var(--sh-s),inset 0 .5px 0 var(--edge),0 0 0 .5px var(--hair)!important}
+.leaflet-bar a,.leaflet-bar a:hover{width:44px!important;height:44px!important;line-height:44px!important;font-size:22px!important;font-weight:400!important;
+  background-color:transparent!important;color:var(--label)!important;border-bottom:.5px solid var(--sep)!important;border-radius:0!important}
+.leaflet-bar a:last-child{border-bottom:0!important}
+.leaflet-bar a:active{background-color:var(--fill2)!important}
+.leaflet-bar a.leaflet-disabled{color:var(--label3)!important}
+.leaflet-pm-toolbar .leaflet-buttons-control-button{padding:11px!important}
+.leaflet-pm-toolbar .button-container.active .leaflet-buttons-control-button{box-shadow:none!important;background-color:color-mix(in srgb,var(--tint) 20%,transparent)!important}
+.leaflet-pm-toolbar .leaflet-pm-actions-container .leaflet-pm-action{background:rgba(28,28,30,.82)!important;color:#fff!important;height:44px!important;line-height:44px!important;padding:0 14px!important;font-size:14px;font-weight:600;border-left:.5px solid rgba(255,255,255,.15)!important}
+.leaflet-pm-toolbar .leaflet-pm-actions-container .leaflet-pm-action:last-child{border-radius:0 12px 12px 0!important}
+@media (prefers-color-scheme:dark){.leaflet-pm-toolbar .control-icon{filter:invert(1)}}
+.leaflet-touch .leaflet-control-layers-toggle{width:44px;height:44px}
+.leaflet-control-layers-toggle,.leaflet-retina .leaflet-control-layers-toggle{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23007aff' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5z'/%3E%3Cpath d='m2 12 10 5 10-5M2 16l10 5 10-5'/%3E%3C/svg%3E")!important;background-size:24px 24px!important}
+.leaflet-control-layers-expanded{padding:8px 14px 10px!important;color:var(--label);font-size:15px;max-width:min(300px,calc(100vw - 20px))}
+.leaflet-control-layers label{padding:6px 0;letter-spacing:-.01em}
+.leaflet-control-layers input{accent-color:var(--tint);width:17px;height:17px;vertical-align:-3px;margin:0 6px 0 0}
+.leaflet-control-layers-separator{border-top:.5px solid var(--sep)!important;margin:6px -14px!important}
+.leaflet-control-attribution{border-radius:8px 0 0 0;background:var(--glass)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--label2)!important;font-size:10px}
+.leaflet-control-attribution a{color:var(--label2)!important}
+.leaflet-control-scale-line{border-color:var(--label2);color:var(--label);background:var(--glass);font-size:11px;border-radius:0 0 4px 4px}
+
+/* oblačići */
+.leaflet-popup-content-wrapper{border-radius:18px;background:var(--glass-thick);color:var(--label);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:var(--sh-l),0 0 0 .5px var(--hair);transform-origin:50% 100%;animation:popIn .42s cubic-bezier(.2,.9,.25,1)}
+.leaflet-popup-tip{background:var(--glass-thick);box-shadow:none}
+.leaflet-popup-content{margin:14px 16px 14px;font-size:15px;line-height:1.42;letter-spacing:-.008em}
+.leaflet-popup-content::before{content:'';float:right;width:22px;height:18px}
+.leaflet-popup-content b:first-child{font-size:16px;letter-spacing:-.015em}
+.leaflet-popup-content a{color:var(--tint);font-weight:600;text-decoration:none}
+.leaflet-container a.leaflet-popup-close-button{top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:var(--fill);color:var(--label2);font:400 18px/24px -apple-system,system-ui,sans-serif}
+@keyframes popIn{from{opacity:0;transform:scale(.9) translateY(6px);filter:blur(3px)}}
+.leaflet-tooltip{border:0;border-radius:8px;background:rgba(28,28,30,.82);color:#fff;box-shadow:var(--sh-s);font-size:13px;font-weight:500;padding:4px 8px}
+.leaflet-tooltip-top:before{border-top-color:rgba(28,28,30,.82)}
+.pf label{display:block;font-size:12px;font-weight:600;color:var(--label2);margin:10px 2px 4px;letter-spacing:.01em;text-transform:uppercase}
+.pf label:first-child{margin-top:2px}
+.pf input,.pf select,.pf textarea{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:0;border-radius:var(--r-s);background:var(--fill);color:var(--label);outline:none}
+.pf input:focus,.pf select:focus,.pf textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 35%,transparent)}
+.pf textarea{height:64px;resize:vertical}
+.pf .bt{display:flex;gap:8px;margin-top:12px}
+.pf .bt button{flex:1;height:40px;border-radius:var(--r-s);border:0;font-size:15px;font-weight:600;cursor:pointer;transition:transform .12s ease-out,filter .15s}
+.pf .bt button:active{transform:scale(.96);filter:brightness(.9)}
+.pf .save{background:var(--tint);color:#fff}.pf .del{background:var(--fill);color:var(--accent)}
+
+/* ---------- pristupačnost ---------- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important}
+  .toast,.leaflet-top.leaflet-right{transition:opacity .2s,visibility 0s!important;transform:translate(-50%,0)!important;filter:none!important}
+  .leaflet-top.leaflet-right{transform:none!important}
+}
+@media (prefers-reduced-transparency:reduce){
+  :root{--glass:var(--card);--glass-thick:var(--bg2)}
+  .glass,#panel,.leaflet-bar,.leaflet-control-layers,.leaflet-popup-content-wrapper,.toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .toast{background:#1c1c1e}
+}
+@media (prefers-contrast:more){
+  :root{--glass:var(--card);--glass-thick:var(--bg2);--hair:var(--label);--sep:var(--label2)}
+  .glass,#panel,.leaflet-bar,.leaflet-control-layers{box-shadow:0 0 0 1.5px var(--label)!important}
+}
 </style>
 </head>
 <body>
-<header>
-  <h1>Karta Trilj · vatrogasci</h1>
-  <button id="bLoc" title="Moja lokacija">📍</button>
-  <button id="bPanel">Izbornik</button>
-</header>
 <div id="map"></div>
-<div id="pickHint">Dodirni kartu na mjestu hidranta · <u id="pickX">odustani</u></div>
-<div id="rec">● Snimam put… <span id="recInfo"></span> · dodirni za kraj</div>
 
-<aside id="panel">
-  <h2>Podaci (OpenStreetMap)</h2>
-  <div id="status">Učitavam…</div>
-
-  <h2>Hidranti DVD (popis 2022)</h2>
-  <div class="flt" id="hf">
-    <label><input type="checkbox" data-k="stanje" value="Ispravan" checked><span class="dot" style="background:#d00">H</span>Ispravan</label>
-    <label><input type="checkbox" data-k="stanje" value="Neispravan" checked><span class="dot" style="background:#555">✕</span>Neispravan</label>
-    <label><input type="checkbox" data-k="stanje" value="Zaključan" checked><span class="dot" style="background:#e07b00">Z</span>Zaključan</label>
-    <label><input type="checkbox" data-k="tip" value="Nadzemni" checked>Nadzemni ●</label>
-    <label><input type="checkbox" data-k="tip" value="Podzemni" checked>Podzemni ■</label>
-    <label><input type="checkbox" id="hsus">Samo lokacije za provjeru</label>
+<header id="bar" class="glass">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.6 2.2c.6 3 4.9 5.3 4.9 10.6A5.6 5.6 0 0 1 12 18.6a5.6 5.6 0 0 1-5.5-5.8c0-2.7 1.4-4.5 2.7-5.6-.1 1.8.7 3.1 1.9 3.6-.3-3.4.3-6.2 1.5-8.6zM12 21.8a2.4 2.4 0 0 1-2.4-2.4c0-1.3 1-2.2 1.8-3 .2.9.7 1.4 1.3 1.6.1-.9.3-1.6.6-2.2.6.9 1.1 1.9 1.1 3.6a2.4 2.4 0 0 1-2.4 2.4z"/></svg></span>
+    <div><h1>Karta Trilj</h1><p>DVD · šumski putevi i hidranti</p></div>
   </div>
-  <input id="hq" type="search" placeholder="Traži po mjestu ili broju (npr. Čačvina, 95)">
-  <div id="hcnt" class="small"></div>
-  <div id="hmissW" class="small" style="margin-top:8px"></div>
+  <button id="bLoc" class="ib" aria-label="Moja lokacija" title="Moja lokacija"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 3.2 3.9 10.2c-.9.4-.8 1.7.2 1.9l6.8 1 1 6.8c.2 1 1.5 1.1 1.9.2l7-16.4c.3-.8-.5-1.6-1.3-1.3z"/></svg></button>
+  <button id="bPanel" class="ib" aria-label="Izbornik" title="Izbornik" aria-controls="panel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg></button>
+</header>
 
-  <h2>Ucrtaj sam</h2>
-  <div class="small">Alati za crtanje su lijevo na karti: linija = novi put, oznaka = hidrant, izvor vode itd. Dodirni ucrtano za naziv, vrstu i bilješku.</div>
-  <button id="bRec">▶ Snimi put GPS-om (hodaj/vozi)</button>
-  <div class="small">Za puteve koji nisu ni na jednoj karti: uključi, prođi putem, zaustavi. Putanja se sprema kao tvoj put.</div>
+<div id="pickHint" class="toast" role="status">Dodirni kartu na mjestu hidranta <button class="act" id="pickX">Odustani</button></div>
+<div id="rec" class="toast" role="button" tabindex="0" aria-label="Zaustavi snimanje puta"><span class="pulse"></span>Snimam put <span id="recInfo"></span><span class="act">Kraj</span></div>
 
-  <h2>Spremanje i dijeljenje</h2>
-  <div id="cnt" class="small"></div>
-  <button id="bExp">⬇ Izvezi moje podatke (.geojson)</button>
-  <label class="btn">⬆ Uvezi (.geojson ili .gpx)<input id="fImp" type="file" accept=".geojson,.json,.gpx" hidden></label>
-  <div class="small">Tvoji ucrtani podaci spremaju se automatski u ovaj preglednik na ovom uređaju. Da ih prebaciš na drugi mobitel ili kolegi, izvezi datoteku i uvezi je tamo.</div>
+<div id="scrim"></div>
+<aside id="panel" aria-label="Izbornik" inert>
+  <div class="sh-head" id="shHead">
+    <div class="grab"></div>
+    <div class="sh-title"><h2>Izbornik</h2><button class="x" id="bClose" aria-label="Zatvori"><svg viewBox="0 0 12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>
+  </div>
+  <div class="sh-body">
+    <section class="sec">
+      <h3>Hidranti DVD · popis 2022</h3>
+      <div class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>
+        <input id="hq" type="search" placeholder="Mjesto ili broj (npr. Čačvina, 95)" aria-label="Traži hidrant"></div>
+      <div class="chips" id="hf">
+        <label><input type="checkbox" data-k="stanje" value="Ispravan" checked><span class="dot" style="background:#d00">H</span>Ispravan</label>
+        <label><input type="checkbox" data-k="stanje" value="Neispravan" checked><span class="dot" style="background:#555">✕</span>Neispravan</label>
+        <label><input type="checkbox" data-k="stanje" value="Zaključan" checked><span class="dot" style="background:#e07b00">Z</span>Zaključan</label>
+        <label><input type="checkbox" data-k="tip" value="Nadzemni" checked><span class="glyph">●</span>Nadzemni</label>
+        <label><input type="checkbox" data-k="tip" value="Podzemni" checked><span class="glyph">■</span>Podzemni</label>
+        <label><input type="checkbox" id="hsus"><span class="glyph" style="color:#e0a800">◌</span>Samo za provjeru</label>
+      </div>
+      <div id="hcnt" class="small"></div>
+      <div id="hmissW"></div>
+    </section>
 
-  <h2>Legenda</h2>
-  <div class="row"><span class="sw" style="border-color:#6b3d14"></span>Šumski put, tvrda podloga (grade1–2)</div>
-  <div class="row"><span class="sw" style="border-color:#b5651d"></span>Šumski put, makadam (grade3)</div>
-  <div class="row"><span class="sw" style="border-color:#e0a050;border-top-style:dashed"></span>Šumski put, zemlja/trava (grade4–5)</div>
-  <div class="row"><span class="sw" style="border-color:#c08a4a;border-top-style:dotted"></span>Šumski put, nepoznata kvaliteta</div>
-  <div class="row"><span class="sw" style="border-color:#555;border-top-style:dotted;border-top-width:2px"></span>Pješačka staza</div>
-  <div class="row"><span class="dot" style="background:#d00">H</span>Hidrant DVD: krug nadzemni, kvadrat podzemni, žuti obrub = provjeriti lokaciju</div>
-  <div class="row"><span class="dot" style="background:#0a6ed1">V</span>Izvor / točka vode (OSM)</div>
-  <div class="row"><span class="sw" style="border-color:#e6007e;border-top-width:5px"></span>Moj put (boja prema vrsti)</div>
-  <div class="small" style="margin-top:10px">Zadana podloga je službena topografska karta DGU 1:25.000: na njoj su šumski putevi i staze (crne crtkane linije), izvori i bunari (plavi krugovi). Podloge s oznakom (internet) rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije. „Satelit” je najkorisniji za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</div>
+    <section class="sec">
+      <h3>Ucrtaj sam</h3>
+      <div class="card">
+        <button id="bRec" class="rowb"><span class="ico red"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg></span><span class="t" id="bRecT">Snimi put GPS-om</span><svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg></button>
+      </div>
+      <p class="foot">Za puteve kojih nema ni na jednoj karti: uključi, prođi putem (pješice ili vozilom), zaustavi. Ostalo crtaš alatima lijevo na karti: linija je novi put, oznaka je hidrant, izvor vode i slično. Dodirni ucrtano za naziv, vrstu i bilješku.</p>
+    </section>
+
+    <section class="sec">
+      <h3>Spremanje i dijeljenje</h3>
+      <div class="card">
+        <button id="bExp" class="rowb"><span class="ico blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14"/></svg></span><span class="t">Izvezi moje podatke</span><span class="small">.geojson</span></button>
+        <label class="rowb"><span class="ico green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19h14"/></svg></span><span class="t">Uvezi datoteku</span><span class="small">.geojson, .gpx</span><input id="fImp" type="file" accept=".geojson,.json,.gpx" hidden></label>
+        <div id="cnt" class="note"></div>
+      </div>
+      <p class="foot">Ucrtano se automatski sprema u ovaj preglednik na ovom uređaju. Za drugi mobitel ili kolegu izvezi datoteku i uvezi je tamo.</p>
+    </section>
+
+    <section class="sec">
+      <h3>Podaci karte · OpenStreetMap</h3>
+      <div class="card" id="status"><div class="kv">Učitavam…</div></div>
+    </section>
+
+    <section class="sec">
+      <h3>Legenda</h3>
+      <div class="card">
+        <div class="lg"><span class="sw" style="border-color:#6b3d14"></span>Šumski put, tvrda podloga (grade1–2)</div>
+        <div class="lg"><span class="sw" style="border-color:#b5651d"></span>Šumski put, makadam (grade3)</div>
+        <div class="lg"><span class="sw" style="border-color:#e0a050;border-top-style:dashed"></span>Šumski put, zemlja/trava (grade4–5)</div>
+        <div class="lg"><span class="sw" style="border-color:#c08a4a;border-top-style:dotted"></span>Šumski put, nepoznata kvaliteta</div>
+        <div class="lg"><span class="sw" style="border-color:#555;border-top-style:dotted;border-top-width:2px"></span>Pješačka staza</div>
+        <div class="lg"><span class="dot" style="background:#d00">H</span>Hidrant DVD: krug nadzemni, kvadrat podzemni, žuti obrub znači provjeriti lokaciju</div>
+        <div class="lg"><span class="dot" style="background:#0a6ed1">V</span>Izvor / točka vode (OSM)</div>
+        <div class="lg"><span class="sw" style="border-color:#e6007e;border-top-width:5px"></span>Moj put (boja prema vrsti)</div>
+      </div>
+      <p class="foot">Zadana podloga je službena topografska karta DGU 1:25.000: na njoj su šumski putevi i staze (crne crtkane linije), izvori i bunari (plavi krugovi). Podloge s oznakom (internet) rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije. „Satelit” je najkorisniji za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</p>
+    </section>
+  </div>
 </aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -106,6 +321,93 @@ const K_MY = 'trilj_moji_v1', K_OSM = 'trilj_osm_cache_v1';
 const ls = { get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}} };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
+
+// ---------- opruga: prekidiva, nastavlja od trenutne vrijednosti i brzine ----------
+// damping = omjer prigušenja (1 = bez odskoka), response = brzina odziva u sekundama
+function spring(onUpdate, onRest) {
+  let x = 0, v = 0, target = 0, z = 1, w = 2 * Math.PI / .35, raf = 0, last = 0;
+  const step = now => {
+    const dt = Math.min((now - last) / 1000, 1 / 30); last = now;
+    for (let i = 0, h = dt / 4; i < 4; i++) { v += (-w * w * (x - target) - 2 * z * w * v) * h; x += v * h; }
+    if (Math.abs(x - target) < .4 && Math.abs(v) < 8) { x = target; v = 0; raf = 0; onUpdate(x); onRest?.(x); return; }
+    onUpdate(x); raf = requestAnimationFrame(step);
+  };
+  return {
+    get value() { return x; }, get target() { return target; },
+    to(t, { damping = 1, response = .35, velocity } = {}) {
+      target = t; z = damping; w = 2 * Math.PI / response; if (velocity != null) v = velocity;
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+    },
+    set(t) { cancelAnimationFrame(raf); raf = 0; x = target = t; v = 0; onUpdate(x); onRest?.(x); },
+    stop() { cancelAnimationFrame(raf); raf = 0; v = 0; },
+  };
+}
+const rubber = (o, dim, c = .55) => (o * dim * c) / (dim + c * Math.abs(o));
+const project = (vel, d = .99) => (vel / 1000) * d / (1 - d); // Appleova projekcija zamaha
+
+// ---------- izbornik: bottom sheet (mobitel) / plutajuća kartica (računalo) ----------
+const sheet = (() => {
+  const el = $('panel'), scrim = $('scrim'), head = $('shHead'), btn = $('bPanel');
+  const wide = matchMedia('(min-width: 720px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
+  let open = false, detent = 'half';
+  const H = () => el.offsetHeight;
+  const pos = d => wide.matches ? (d === 'closed' ? el.offsetWidth + 24 : 0)
+    : d === 'full' ? 0 : d === 'half' ? Math.max(0, H() - innerHeight * .52) : H() + 24;
+  const paint = y => {
+    el.style.transform = wide.matches ? `translateX(${y}px)` : `translateY(${y}px)`;
+    if (wide.matches) { scrim.style.opacity = 0; return; }
+    const half = pos('half'), k = half > 0 ? Math.min(1, Math.max(0, (half - y) / half)) : 0; // zatamni tek iznad pola
+    scrim.style.opacity = (k * .28).toFixed(3);
+    scrim.style.pointerEvents = k > .05 ? 'auto' : 'none';
+  };
+  const s = spring(paint, y => { if (!open && y >= pos('closed') - 1) { el.classList.remove('vis'); el.inert = true; } });
+  function go(d, opts = {}) {
+    detent = d; open = d !== 'closed';
+    btn.classList.toggle('on', open); btn.setAttribute('aria-expanded', open);
+    document.body.classList.toggle('panel-open', open && wide.matches);
+    if (open) { el.classList.add('vis'); el.inert = false; }
+    if (still.matches) { // umanjeno kretanje: kratko pretapanje umjesto klizanja
+      s.set(pos(d)); if (open) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
+    }
+    s.to(pos(d), { damping: opts.velocity && Math.abs(opts.velocity) > 400 ? .82 : 1, response: wide.matches ? .4 : .32, velocity: opts.velocity });
+  }
+  s.set(pos('closed'));
+
+  // povlačenje 1:1 s hvatištem, zamah, gumeni rub
+  let drag = null;
+  head.addEventListener('pointerdown', e => {
+    if (wide.matches || e.target.closest('button')) return;
+    head.setPointerCapture(e.pointerId); s.stop();
+    drag = { y0: e.clientY, v0: s.value, moved: false, hist: [[e.timeStamp, e.clientY]] }; // kreni od trenutne (vidljive) vrijednosti
+  });
+  head.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y0;
+    if (!drag.moved && Math.abs(dy) < 6) return;
+    drag.moved = true;
+    let y = drag.v0 + dy; if (y < 0) y = rubber(y, innerHeight);
+    paint(y); drag.y = y;
+    drag.hist.push([e.timeStamp, e.clientY]); if (drag.hist.length > 6) drag.hist.shift();
+  });
+  const end = e => {
+    if (!drag) return; const d = drag; drag = null;
+    if (!d.moved) return go(detent === 'full' ? 'half' : 'full'); // dodir na ručku izmjenjuje visinu
+    const [[t0, y0]] = d.hist, [t1, y1] = d.hist.at(-1), vel = t1 > t0 ? (y1 - y0) / (t1 - t0) * 1000 : 0;
+    const p = d.y + project(vel);
+    const best = ['full', 'half', 'closed'].reduce((a, b) => Math.abs(pos(b) - p) < Math.abs(pos(a) - p) ? b : a);
+    s.set(d.y); go(best, { velocity: vel });
+  };
+  head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+  scrim.onclick = () => go('half');
+  $('bClose').onclick = () => go('closed');
+  addEventListener('keydown', e => e.key === 'Escape' && open && go('closed'));
+  wide.addEventListener('change', () => { s.set(pos(open ? (wide.matches ? 'half' : detent) : 'closed')); document.body.classList.toggle('panel-open', open && wide.matches); });
+  addEventListener('resize', () => s.set(pos(open ? detent : 'closed')));
+  return {
+    toggle(kb) { open ? go('closed') : (go('half'), kb && $('bClose').focus()); },
+    close() { open && go('closed'); },
+  };
+})();
 
 // ---------- karta i podloge ----------
 const map = L.map('map', { zoomControl: true, minZoom: 10 }).setView([43.618, 16.723], 13);
@@ -185,7 +487,7 @@ function drawOSM(d) {
   // nazivi mjesta
   placeMk = d.place.map(([lat, lon, name, k]) => [PLZ[k] || 15, L.marker([lat, lon], { interactive: false, icon: L.divIcon({ className: 'plc', html: `<span style="font-size:${PLS[k] || 11}px">${k === 'peak' ? '▲ ' : ''}${esc(name)}</span>`, iconSize: [0, 0] }) })]);
   zoomVis();
-  $('status').innerHTML = `Šumski putevi: <b>${kmT.toFixed(0)} km</b><br>Staze: <b>${kmP.toFixed(0)} km</b><br>Hidranti u OSM-u: <b>${nH}</b> <span class="small">(glavni izvor je popis DVD-a ispod)</span><br>Izvori/točke vode: <b>${nW}</b><br><span class="small">Stanje podataka: ${esc(d.t ? new Date(d.t).toLocaleDateString('hr-HR') : '?')}. Osvježavaju se automatski jednom tjedno.</span>`;
+  $('status').innerHTML = `<div class="kv"><span>Šumski putevi</span><b>${kmT.toFixed(0)} km</b></div><div class="kv"><span>Pješačke staze</span><b>${kmP.toFixed(0)} km</b></div><div class="kv"><span>Hidranti u OSM-u <span class="small">(glavni je popis DVD-a)</span></span><b>${nH}</b></div><div class="kv"><span>Izvori i točke vode</span><b>${nW}</b></div><div class="note">Stanje podataka: ${esc(d.t ? new Date(d.t).toLocaleDateString('hr-HR') : '?')}. Osvježavaju se automatski jednom tjedno.</div>`;
 }
 function zoomVis() {
   const z = map.getZoom();
@@ -199,11 +501,11 @@ async function loadOSM() {
     const r = await fetch('data/osm.json');
     if (!r.ok) throw new Error(r.status);
     const reader = r.body.getReader(); const parts = []; let got = 0;
-    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $('status').textContent = `Učitavam kartu… ${(got / 1e6).toFixed(1)} MB`; }
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $('status').innerHTML = `<div class="kv"><span>Učitavam kartu…</span><b>${(got / 1e6).toFixed(1)} MB</b></div>`; }
     drawOSM(JSON.parse(await new Blob(parts).text()));
   } catch (e) {
     console.warn(e);
-    $('status').innerHTML = '<span class="warn">Podaci karte se nisu učitali. Provjeri internet i osvježi stranicu.</span>';
+    $('status').innerHTML = '<div class="note warn">Podaci karte se nisu učitali. Provjeri internet i osvježi stranicu.</div>';
   }
 }
 
@@ -274,8 +576,8 @@ function showLoc(p) {
 let locWatch = null;
 $('bLoc').onclick = () => {
   if (!navigator.geolocation) return;
-  follow = true;
-  if (locWatch === null) locWatch = navigator.geolocation.watchPosition(showLoc, e => { $('status').insertAdjacentHTML('afterbegin', `<div class="warn">Lokacija nije dostupna: ${esc(e.message)}</div>`); }, { enableHighAccuracy: true });
+  follow = true; $('bLoc').classList.add('on');
+  if (locWatch === null) locWatch = navigator.geolocation.watchPosition(showLoc, e => { $('bLoc').classList.remove('on'); locWatch = null; $('status').insertAdjacentHTML('afterbegin', `<div class="note warn">Lokacija nije dostupna: ${esc(e.message)}</div>`); }, { enableHighAccuracy: true });
   else if (locMk) map.setView(locMk.getLatLng(), Math.max(map.getZoom(), 15));
   setTimeout(() => follow = false, 4000);
 };
@@ -293,7 +595,7 @@ async function startRec() {
     let m = 0; for (let i = 1; i < rec.pts.length; i++) m += rec.pts[i - 1].distanceTo(rec.pts[i]);
     $('recInfo').textContent = `${rec.pts.length} točaka, ${(m / 1000).toFixed(2)} km`;
   }, null, { enableHighAccuracy: true, maximumAge: 0 });
-  $('rec').style.display = 'block'; $('bRec').textContent = '■ Zaustavi snimanje'; $('panel').classList.remove('open'); $('bPanel').classList.remove('on');
+  $('rec').classList.add('show'); $('bRecT').textContent = 'Zaustavi snimanje'; $('bRec').classList.add('on'); sheet.close(); navigator.vibrate?.(15);
 }
 function stopRec() {
   navigator.geolocation.clearWatch(rec.id); rec.lock?.release?.(); map.removeLayer(rec.line);
@@ -301,10 +603,11 @@ function stopRec() {
     addFeature({ type: 'Feature', properties: { naziv: 'Snimljeni put ' + new Date().toLocaleString('hr-HR'), vrsta: 'put' }, geometry: { type: 'LineString', coordinates: rec.pts.map(p => [p.lng, p.lat]) } });
     save(); const l = gMy.getLayers().at(-1); map.fitBounds(l.getBounds()); l.openPopup();
   }
-  rec = null; $('rec').style.display = 'none'; $('bRec').textContent = '▶ Snimi put GPS-om (hodaj/vozi)';
+  rec = null; $('rec').classList.remove('show'); $('bRecT').textContent = 'Snimi put GPS-om'; $('bRec').classList.remove('on'); navigator.vibrate?.([10, 60, 10]);
 }
 $('bRec').onclick = () => rec ? stopRec() : startRec();
 $('rec').onclick = () => rec && stopRec();
+$('rec').onkeydown = e => (e.key === 'Enter' || e.key === ' ') && rec && (e.preventDefault(), stopRec());
 
 // ---------- izvoz / uvoz ----------
 $('bExp').onclick = async () => {
@@ -332,7 +635,7 @@ $('fImp').onchange = async ev => {
   ev.target.value = '';
 };
 
-$('bPanel').onclick = () => { $('panel').classList.toggle('open'); $('bPanel').classList.toggle('on'); };
+$('bPanel').onclick = e => sheet.toggle(e.detail === 0);
 // ---------- hidranti DVD (popis 2022) ----------
 const K_HFIX = 'trilj_hid_fix_v1';
 let HID = [], hfix = ls.get(K_HFIX) || {}, picking = null;
@@ -360,18 +663,18 @@ function drawHid() {
     n++; cnt[h.stanje] = (cnt[h.stanje] || 0) + 1;
   }
   $('hcnt').innerHTML = `Na karti: <b>${n}</b> (ispravnih ${cnt.Ispravan}, neispravnih ${cnt.Neispravan}, zaključanih ${cnt.Zaključan})`;
-  $('hmissW').innerHTML = miss.length ? `<b class="warn">Bez lokacije (${miss.length}):</b> koordinata u popisu je neispravna.<ul id="hmiss" style="padding-left:18px;margin:4px 0">${miss.map(h => `<li>${esc(h.br)}. ${esc(h.mjesto)} <span class="small">(${esc(h.koord)})</span><br><button data-mv="${esc(h.br)}">Postavi na kartu</button></li>`).join('')}</ul>` : '';
+  $('hmissW').innerHTML = miss.length ? `<div class="card"><div class="note"><b class="warn">Bez lokacije (${miss.length})</b> · koordinata u popisu je neispravna.</div><ul id="hmiss">${miss.map(h => `<li><span>${esc(h.br)}. ${esc(h.mjesto)}<br><span class="small">${esc(h.koord)}</span></span><button data-mv="${esc(h.br)}">Postavi</button></li>`).join('')}</ul></div>` : '';
 }
 document.addEventListener('click', e => {
   const mv = e.target.closest('[data-mv]'), rs = e.target.closest('[data-rs]');
-  if (mv) { picking = mv.dataset.mv; map.closePopup(); $('panel').classList.remove('open'); $('bPanel').classList.remove('on'); $('pickHint').style.display = 'block'; }
+  if (mv) { picking = mv.dataset.mv; map.closePopup(); sheet.close(); $('pickHint').classList.add('show'); }
   if (rs) { delete hfix[rs.dataset.rs]; ls.set(K_HFIX, hfix); map.closePopup(); drawHid(); }
 });
-$('pickX').onclick = e => { e.stopPropagation(); picking = null; $('pickHint').style.display = 'none'; };
+$('pickX').onclick = e => { e.stopPropagation(); picking = null; $('pickHint').classList.remove('show'); };
 map.on('click', e => {
   if (!picking) return;
   hfix[picking] = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]; ls.set(K_HFIX, hfix);
-  picking = null; $('pickHint').style.display = 'none'; drawHid();
+  picking = null; $('pickHint').classList.remove('show'); navigator.vibrate?.(10); drawHid();
 });
 document.querySelectorAll('#hf input').forEach(i => i.onchange = drawHid);
 $('hq').oninput = drawHid;
