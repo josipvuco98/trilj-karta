@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Karta Trilj – DVD</title>
-<meta name="claude:search" content="Interaktivna karta za vatrogasce sa šumskim putevima, hidrantima i izvorima vode. Korisnik ucrtava vlastite puteve i oznake ili ih snima GPS-om, a podaci se spremaju u pregledniku. Slično terenskoj ili topografskoj karti.">
+<meta name="claude:search" content="Interaktivna karta za vatrogasce sa šumskim putevima, hidrantima i izvorima vode. Korisnik ucrtava vlastite puteve i oznake ili ih snima GPS-om, a podaci se spremaju u pregledniku. Ima i 3D prikaz reljefa s kartom na terenu. Slično terenskoj ili topografskoj karti.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
 <style>
@@ -217,6 +217,39 @@ button{font:inherit;color:inherit}
 .pf .bt button:active{transform:scale(.96);filter:brightness(.9)}
 .pf .save{background:var(--tint);color:#fff}.pf .del{background:var(--fill);color:var(--accent)}
 
+/* ---------- 3D prikaz ---------- */
+#v3d{position:fixed;inset:0;z-index:1500;background:#cfe3f3;display:none;overflow:hidden;animation:v3in .35s ease-out}
+@keyframes v3in{from{opacity:0}}
+#v3d canvas{display:block;width:100%;height:100%;touch-action:none}
+#v3top{position:absolute;top:var(--bar-top);left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));height:var(--bar-h);border-radius:18px;
+  display:flex;align-items:center;gap:8px;padding:0 14px 0 6px}
+#v3top h2{flex:1;margin:0;font-size:17px;font-weight:650;letter-spacing:-.022em;text-align:center;padding-right:72px}
+.back{display:flex;align-items:center;gap:2px;height:44px;padding:0 10px 0 6px;border:0;border-radius:13px;background:transparent;color:var(--tint);font-size:17px;letter-spacing:-.02em;cursor:pointer;transition:transform .12s ease-out}
+.back:active{transform:scale(.95);background:var(--fill)}
+.back svg{width:12px;height:20px}
+#v3dock{position:absolute;left:50%;bottom:calc(var(--safe-b) + 12px);transform:translateX(-50%);width:min(560px,calc(100% - 20px));border-radius:var(--r-l);padding:12px 12px 10px}
+.seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 2px;scroll-snap-type:x proximity}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;scroll-snap-align:start;height:34px;padding:0 13px;border:0;border-radius:17px;background:var(--fill);color:var(--label);font-size:14px;font-weight:500;letter-spacing:-.01em;cursor:pointer;white-space:nowrap;transition:transform .12s ease-out,background-color .2s,color .2s}
+.seg button:active{transform:scale(.95)}
+.seg button.on{background:var(--tint);color:#fff;font-weight:600}
+.seg button .net{opacity:.6;font-size:11px;margin-left:3px}
+.v3row{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:14px;color:var(--label)}
+.v3row label{display:flex;align-items:center;gap:8px}
+.v3row .grow{flex:1;min-width:0}
+#v3ex{flex:1;min-width:60px;accent-color:var(--tint)}
+#v3exv{font-variant-numeric:tabular-nums;color:var(--label2);width:34px}
+.sw-t{position:relative;width:46px;height:28px;flex:none}
+.sw-t input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw-t span{position:absolute;inset:0;border-radius:14px;background:var(--fill2);transition:background-color .2s;pointer-events:none}
+.sw-t span::after{content:'';position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .3s cubic-bezier(.2,.9,.25,1)}
+.sw-t input:checked+span{background:#34c759}
+.sw-t input:checked+span::after{transform:translateX(18px)}
+.sw-t input:focus-visible+span{outline:3px solid color-mix(in srgb,var(--tint) 60%,transparent);outline-offset:2px}
+#v3help{margin-top:8px;font-size:12px;line-height:1.35;color:var(--label2)}
+#v3msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(340px,calc(100% - 40px));text-align:center;padding:12px 18px;border-radius:16px;font-size:15px;font-weight:500;color:#fff;background:rgba(28,28,30,.78);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);pointer-events:none}
+.lab3{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:600 13px -apple-system,system-ui,sans-serif;letter-spacing:-.01em;color:#111;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 6px rgba(255,255,255,.9);pointer-events:none}
+
 /* ---------- pristupačnost ---------- */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important}
@@ -242,10 +275,21 @@ button{font:inherit;color:inherit}
     <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.6 2.2c.6 3 4.9 5.3 4.9 10.6A5.6 5.6 0 0 1 12 18.6a5.6 5.6 0 0 1-5.5-5.8c0-2.7 1.4-4.5 2.7-5.6-.1 1.8.7 3.1 1.9 3.6-.3-3.4.3-6.2 1.5-8.6zM12 21.8a2.4 2.4 0 0 1-2.4-2.4c0-1.3 1-2.2 1.8-3 .2.9.7 1.4 1.3 1.6.1-.9.3-1.6.6-2.2.6.9 1.1 1.9 1.1 3.6a2.4 2.4 0 0 1-2.4 2.4z"/></svg></span>
     <div><h1>Karta Trilj</h1><p>DVD · šumski putevi i hidranti</p></div>
   </div>
+  <button id="b3d" class="ib" aria-label="3D prikaz terena" title="3D prikaz terena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="m2.5 19 6.5-11 4 6.5 2.5-3.5 6 8z"/><path d="m7.2 11 1.8 1.4 1.6-1.4"/></svg></button>
   <button id="bLoc" class="ib" aria-label="Moja lokacija" title="Moja lokacija"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 3.2 3.9 10.2c-.9.4-.8 1.7.2 1.9l6.8 1 1 6.8c.2 1 1.5 1.1 1.9.2l7-16.4c.3-.8-.5-1.6-1.3-1.3z"/></svg></button>
   <button id="bPanel" class="ib" aria-label="Izbornik" title="Izbornik" aria-controls="panel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg></button>
 </header>
 
+<div id="v3d"><div id="lab3"></div>
+  <div id="v3top" class="glass"><button class="back" id="v3x"><svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg>Karta</button><h2>3D teren</h2></div>
+  <div id="v3dock" class="glass">
+    <div class="seg" id="v3base" role="radiogroup" aria-label="Podloga u 3D"></div>
+    <div class="v3row"><span>Visina</span><input id="v3ex" type="range" min="1" max="3" step="0.25" value="2" aria-label="Naglasak visine"><span id="v3exv">2×</span>
+      <label>Hidranti <span class="sw-t"><input id="v3h" type="checkbox" checked><span></span></span></label></div>
+    <div id="v3help">Jedan prst okreće, dva prsta pomiču i zumiraju. Teren: Copernicus DEM 30 m. Podloge označene s ☁︎ trebaju internet i rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije.</div>
+  </div>
+  <div id="v3msg">Učitavam 3D teren…</div>
+</div>
 <div id="pickHint" class="toast" role="status">Dodirni kartu na mjestu hidranta <button class="act" id="pickX">Odustani</button></div>
 <div id="rec" class="toast" role="button" tabindex="0" aria-label="Zaustavi snimanje puta"><span class="pulse"></span>Snimam put <span id="recInfo"></span><span class="act">Kraj</span></div>
 
@@ -450,7 +494,8 @@ const LANDC = { forest: '#b9d8a6', scrub: '#d3e3b4', grass: '#e2edc4', res: '#e4
 const PLS = { town: 17, village: 14, suburb: 13, hamlet: 12, locality: 11, isolated_dwelling: 11, peak: 11 };
 const PLZ = { town: 10, village: 12, suburb: 13, hamlet: 14, locality: 15, isolated_dwelling: 15, peak: 14 };
 const gBld = L.layerGroup();
-let placeMk = [];
+let placeMk = [], OSM = null, curBase = 'DGU topografska 1:25.000';
+map.on('baselayerchange', e => curBase = e.name);
 
 function drawOSM(d) {
   // podloga
@@ -485,6 +530,7 @@ function drawOSM(d) {
     isH ? nH++ : isW && nW++;
   }
   // nazivi mjesta
+  window.__places = d.place; OSM = d;
   placeMk = d.place.map(([lat, lon, name, k]) => [PLZ[k] || 15, L.marker([lat, lon], { interactive: false, icon: L.divIcon({ className: 'plc', html: `<span style="font-size:${PLS[k] || 11}px">${k === 'peak' ? '▲ ' : ''}${esc(name)}</span>`, iconSize: [0, 0] }) })]);
   zoomVis();
   $('status').innerHTML = `<div class="kv"><span>Šumski putevi</span><b>${kmT.toFixed(0)} km</b></div><div class="kv"><span>Pješačke staze</span><b>${kmP.toFixed(0)} km</b></div><div class="kv"><span>Hidranti u OSM-u <span class="small">(glavni je popis DVD-a)</span></span><b>${nH}</b></div><div class="kv"><span>Izvori i točke vode</span><b>${nW}</b></div><div class="note">Stanje podataka: ${esc(d.t ? new Date(d.t).toLocaleDateString('hr-HR') : '?')}. Osvježavaju se automatski jednom tjedno.</div>`;
@@ -679,6 +725,166 @@ map.on('click', e => {
 document.querySelectorAll('#hf input').forEach(i => i.onchange = drawHid);
 $('hq').oninput = drawHid;
 fetch('data/hidranti.json').then(r => r.json()).then(d => { HID = d.hidranti; drawHid(); }).catch(e => { $('hcnt').innerHTML = '<span class="warn">Popis hidranata se nije učitao.</span>'; });
+// ---------- 3D prikaz terena ----------
+const V3 = { ready: false };
+const loadScript = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+async function open3d() {
+  $('v3d').style.display = 'block'; sheet.close(); map.closePopup();
+  try {
+    if (!V3.ready) await init3d(); else V3.syncBase();
+    focus3d(map.getCenter());
+  } catch (e) { console.error(e); $('v3msg').textContent = '3D prikaz se nije mogao učitati na ovom uređaju.'; }
+}
+async function init3d() {
+  await loadScript('https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js');
+  const m = await fetch('data/dem.json').then(r => r.json());
+  const dem = Int16Array.from(m.h), NX = m.nx, NY = m.ny;
+  const kx = 111320 * Math.cos((m.s + m.n) / 2 * Math.PI / 180), ky = 110574, U = 100; // 1 jedinica = 100 m
+  const Wd = (m.e - m.w) * kx / U, Hd = (m.n - m.s) * ky / U;
+  const hAt = (lat, lon) => { // bilinearno, u metrima
+    const fx = (lon - m.w) / (m.e - m.w) * (NX - 1), fy = (m.n - lat) / (m.n - m.s) * (NY - 1);
+    const x0 = Math.max(0, Math.min(NX - 2, Math.floor(fx))), y0 = Math.max(0, Math.min(NY - 2, Math.floor(fy))), tx = fx - x0, ty = fy - y0;
+    const g = (x, y) => dem[y * NX + x] * m.scale;
+    return (g(x0, y0) * (1 - tx) + g(x0 + 1, y0) * tx) * (1 - ty) + (g(x0, y0 + 1) * (1 - tx) + g(x0 + 1, y0 + 1) * tx) * ty;
+  };
+  const xz = (lat, lon) => [(lon - m.w) / (m.e - m.w) * Wd - Wd / 2, (m.n - lat) / (m.n - m.s) * Hd - Hd / 2];
+  const el = $('v3d'), R = new THREE.WebGLRenderer({ antialias: true });
+  R.setPixelRatio(Math.min(devicePixelRatio, 2)); el.prepend(R.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfe3f3); scene.fog = new THREE.Fog(0xcfe3f3, 250, 700);
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 2000);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 0.5));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(-200, 120, -150); scene.add(sun);
+  const geo = new THREE.PlaneGeometry(Wd, Hd, NX - 1, NY - 1); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  R.outputEncoding = THREE.sRGBEncoding;
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff })); scene.add(mesh);
+  // ----- podloge u 3D: svaka se iscrta u sliku istog obuhvata kao teren (linearno u lat/lon) -----
+  const TW = Math.min(4096, R.capabilities.maxTextureSize), TH = Math.round(TW * Hd / Wd);
+  const canvas = () => { const c = document.createElement('canvas'); c.width = TW; c.height = TH; return c; };
+  const px = (lat, lon) => [(lon - m.w) / (m.e - m.w) * TW, (m.n - lat) / (m.n - m.s) * TH];
+  const img = (src, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  async function xyz(url, z) { // web-mercator pločice, svaka razvučena na svoje lat/lon granice
+    const n = 2 ** z, tx = lon => Math.floor((lon + 180) / 360 * n), ty = lat => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+    const t2lat = y => 180 / Math.PI * Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))), t2lon = x => x / n * 360 - 180;
+    const jobs = []; for (let x = tx(m.w); x <= tx(m.e); x++) for (let y = ty(m.n); y <= ty(m.s); y++) jobs.push([x, y]);
+    const c = canvas(), g = c.getContext('2d'), my = baseReq; let done = 0, ok = 0;
+    const work = async () => { for (let j; (j = jobs.shift());) { const [x, y] = j;
+      try { const i = await img(url.replace('{z}', z).replace('{x}', x).replace('{y}', y), true);
+        const [x0, y0] = px(t2lat(y), t2lon(x)), [x1, y1] = px(t2lat(y + 1), t2lon(x + 1)); g.drawImage(i, x0, y0, x1 - x0, y1 - y0); ok++; } catch (e) {}
+      ++done; my === baseReq && msg(`Učitavam podlogu… ${Math.round(done / total * 100)} %`); } };
+    const total = jobs.length; await Promise.all(Array.from({ length: 8 }, work));
+    if (!ok) throw new Error('net'); return c;
+  }
+  async function wms(url, layer) { // DGU WMS u EPSG:4326, u 2×2 dijela
+    const c = canvas(), g = c.getContext('2d'); let ok = 0;
+    await Promise.all([0, 1].flatMap(a => [0, 1].map(async b => {
+      const w = m.w + (m.e - m.w) * a / 2, e = m.w + (m.e - m.w) * (a + 1) / 2, nn = m.n - (m.n - m.s) * b / 2, ss = m.n - (m.n - m.s) * (b + 1) / 2;
+      const q = `${url}?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${ss},${w},${nn},${e}&WIDTH=${TW / 2}&HEIGHT=${Math.round(TH / 2)}&FORMAT=image/jpeg`;
+      try { g.drawImage(await img(q, true), a * TW / 2, b * TH / 2, TW / 2, TH / 2); ok++; } catch (e) {}
+    })));
+    if (!ok) throw new Error('net'); return c;
+  }
+  function vecCanvas() { // ugrađena karta nacrtana iz OSM podataka, radi bez interneta
+    if (!OSM) throw new Error('osm');
+    const c = canvas(), g = c.getContext('2d'), mpp = (m.e - m.w) * kx / TW; // metara po pikselu
+    g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, TW, TH); g.lineJoin = g.lineCap = 'round';
+    const ring = r => r.forEach(([la, lo], i) => { const [x, y] = px(la, lo); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    const path = gm => { g.beginPath(); (typeof gm[0][0] === 'number' ? [gm] : gm.flat(typeof gm[0][0][0] === 'number' ? 0 : 1)).forEach(ring); };
+    const fill = (gm, col) => { path(gm); g.fillStyle = col; g.fill('evenodd'); };
+    const line = (gm, col, wM, dash) => { path(gm); g.strokeStyle = col; g.lineWidth = Math.max(1.2, wM / mpp); g.setLineDash(dash ? dash.split(' ').map(v => v * 4.8 / mpp) : []); g.stroke(); };
+    for (const [k, gm] of OSM.land) fill(gm, LANDC[k]);
+    for (const [gm] of OSM.water_a) fill(gm, '#9fc8ec');
+    for (const gm of OSM.bld) fill(gm, '#cdbfb2');
+    for (const [k, gm] of OSM.water_l) line(gm, '#6aa9dd', k === 'river' ? 30 : 8);
+    for (const cls of ['minor', 'major']) for (const [c2, gm] of OSM.roads) if (c2 === cls) { line(gm, '#9a9a9a', cls === 'major' ? 28 : 20); line(gm, cls === 'major' ? '#f9d26b' : '#fff', cls === 'major' ? 20 : 13); }
+    for (const [c2, gm, t] of OSM.roads) if (c2 === 'track') { const st = TT[t.tracktype] || ['#c08a4a', 3, '2 5']; line(gm, st[0], st[1] * 4.5, st[2]); }
+      else if (c2 === 'path') line(gm, '#555', 8, '2 4');
+    return c;
+  }
+  const BASES = {
+    tk25: ['Topografska', () => img('data/teren.jpg'), 'DGU topografska 1:25.000'],
+    vec: ['Ugrađena', vecCanvas, 'Ugrađena karta'],
+    orto: ['Ortofoto 2023', () => wms('https://geoportal.dgu.hr/services/inspire/orthophoto_2023/wms', 'OI.OrthoimageCoverage'), 'DGU ortofoto 2023 (internet)', 1],
+    sat: ['Satelit', () => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 14), 'Satelit (internet)', 1],
+    otm: ['OpenTopoMap', () => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 13), 'Topografska (internet)', 1],
+    osm: ['OSM', () => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 13), 'Karta OSM (internet)', 1],
+  };
+  const texCache = {}; let baseKey = null, baseReq = 0;
+  const msg = t => { $('v3msg').textContent = t; $('v3msg').style.display = t ? '' : 'none'; };
+  $('v3base').innerHTML = Object.entries(BASES).map(([k, b]) => `<button role="radio" aria-checked="false" data-b="${k}">${b[0]}${b[3] ? '<span class="net">☁︎</span>' : ''}</button>`).join('');
+  async function setBase(k) {
+    const req = ++baseReq;
+    $('v3base').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.b === k); b.setAttribute('aria-checked', b.dataset.b === k); });
+    try {
+      if (!texCache[k]) {
+        msg('Učitavam podlogu…');
+        const src = await BASES[k][1](), t = src instanceof HTMLCanvasElement ? new THREE.CanvasTexture(src) : new THREE.Texture(src);
+        t.needsUpdate = true; t.anisotropy = R.capabilities.getMaxAnisotropy(); t.encoding = THREE.sRGBEncoding; texCache[k] = t;
+      }
+      if (req !== baseReq) return; // korisnik je u međuvremenu odabrao drugu
+      mesh.material.map = texCache[k]; mesh.material.needsUpdate = true; baseKey = k; msg('');
+    } catch (e) {
+      if (req !== baseReq) return; console.warn(e);
+      msg(BASES[k][3] ? `${BASES[k][0]} se nije učitao. Ova podloga treba internet i radi samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije.` : 'Podloga se još učitava, pokušaj ponovno za trenutak.');
+      setTimeout(() => req === baseReq && baseKey && msg(''), 5000);
+      if (baseKey) $('v3base').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.b === baseKey));
+    }
+  }
+  $('v3base').onclick = e => { const b = e.target.closest('[data-b]'); if (b) setBase(b.dataset.b); };
+  const fromMap = () => Object.keys(BASES).find(k => BASES[k][2] === curBase) || 'tk25';
+  await setBase(fromMap()); if (!baseKey) await setBase('tk25');
+  const ctr = new THREE.OrbitControls(cam, R.domElement);
+  ctr.enableDamping = true; ctr.maxPolarAngle = Math.PI * 0.47; ctr.minDistance = 3; ctr.maxDistance = 500;
+  // hidranti kao stupići s kuglom
+  const hydG = new THREE.Group(); scene.add(hydG);
+  const COL = { Ispravan: 0xdd0000, Neispravan: 0x555555, Zaključan: 0xe07b00 };
+  const stickG = new THREE.CylinderGeometry(0.06, 0.06, 1, 6), ballG = new THREE.SphereGeometry(0.35, 12, 8);
+  const H3 = []; let ex = 2;
+  for (const h of HID) { const p = hPos(h); if (!p) continue; const mat = new THREE.MeshBasicMaterial({ color: COL[h.stanje] || 0xdd0000 });
+    const st = new THREE.Mesh(stickG, mat), b = new THREE.Mesh(ballG, mat); hydG.add(st, b); H3.push([p, st, b]); }
+  // moji putevi
+  const myG = new THREE.Group(); scene.add(myG);
+  // nazivi mjesta
+  const labs = (window.__places || []).filter(p => /town|village|peak/.test(p[3]));
+  const labEl = $('lab3'); labEl.innerHTML = labs.map(p => `<div class="lab3">${p[3] === 'peak' ? '▲ ' : ''}${esc(p[2])}</div>`).join('');
+  const labNodes = [...labEl.children];
+  function applyEx() {
+    for (let i = 0; i < pos.count; i++) pos.setY(i, dem[i] * m.scale / U * ex);
+    pos.needsUpdate = true; geo.computeVertexNormals();
+    for (const [p, st, b] of H3) { const [x, z] = xz(p[0], p[1]), y = hAt(p[0], p[1]) / U * ex; st.position.set(x, y + 0.6, z); st.scale.y = 1.2; b.position.set(x, y + 1.3, z); }
+    myG.clear();
+    for (const l of gMy.getLayers()) if (l.getLatLngs) {
+      const pts = l.getLatLngs().map(q => { const [x, z] = xz(q.lat, q.lng); return new THREE.Vector3(x, hAt(q.lat, q.lng) / U * ex + 0.15, z); });
+      const c = (LT[l.feature.properties.vrsta] || LT.put)[1];
+      myG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: c, linewidth: 3 })));
+    }
+  }
+  applyEx();
+  $('v3ex').oninput = e => { ex = +e.target.value; $('v3exv').textContent = String(ex).replace('.', ',') + '×'; applyEx(); };
+  V3.syncBase = () => { const k = fromMap(); if (k !== baseKey) setBase(k); };
+  $('v3h').onchange = e => hydG.visible = e.target.checked;
+  const v = new THREE.Vector3();
+  function frame() {
+    if ($('v3d').style.display === 'none') { V3.raf = null; return; }
+    const w = el.clientWidth, h = el.clientHeight;
+    if (R.domElement.width !== Math.floor(w * R.getPixelRatio())) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    ctr.update(); R.render(scene, cam);
+    labs.forEach((p, i) => { const [x, z] = xz(p[0], p[1]); v.set(x, hAt(p[0], p[1]) / U * ex + 0.5, z); const d = v.distanceTo(cam.position); v.project(cam);
+      const n = labNodes[i], show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && (p[3] === 'town' || d < (p[3] === 'peak' ? 60 : 120));
+      n.style.display = show ? '' : 'none'; if (show) { n.style.left = (v.x + 1) / 2 * w + 'px'; n.style.top = (1 - v.y) / 2 * h + 'px'; } });
+    V3.raf = requestAnimationFrame(frame);
+  }
+  Object.assign(V3, { ready: true, cam, ctr, xz, hAt, applyEx, U, frame });
+  Object.defineProperty(V3, 'ex', { get: () => ex, configurable: true });
+}
+function focus3d(c) {
+  const [x, z] = V3.xz(c.lat, c.lng), y = V3.hAt(c.lat, c.lng) / V3.U * V3.ex;
+  V3.ctr.target.set(x, y, z); V3.cam.position.set(x - 5, y + 30, z + 55); V3.ctr.update();
+  V3.applyEx(); if (!V3.raf) V3.frame();
+}
+$('b3d').onclick = open3d;
+$('v3x').onclick = () => { $('v3d').style.display = 'none'; };
 loadOSM();
 }
 </script>
