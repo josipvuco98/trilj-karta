@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Karta Trilj – DVD</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+<style>
+:root{--red:#c8102e;--ink:#1b1b1b;--bg:#fff;--mute:#666}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink)}
+#map{position:absolute;inset:52px 0 0 0}
+header{position:absolute;top:0;left:0;right:0;height:52px;background:var(--red);color:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;z-index:1000}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;height:38px;padding:0 12px;font-size:15px;cursor:pointer}
+header button.on{background:#fff;color:var(--red);font-weight:600}
+#panel{position:absolute;top:52px;right:0;width:min(340px,100%);max-height:calc(100% - 52px);overflow:auto;background:var(--bg);z-index:1001;box-shadow:-2px 0 12px rgba(0,0,0,.25);padding:12px 14px 20px;display:none}
+#panel.open{display:block}
+#panel h2{font-size:15px;margin:16px 0 6px}
+#panel h2:first-child{margin-top:0}
+#panel button,#panel label.btn{display:block;width:100%;margin:6px 0;height:44px;border:1px solid #ccc;border-radius:8px;background:#f6f6f6;font-size:15px;cursor:pointer;text-align:center;line-height:42px}
+#panel .row{display:flex;align-items:center;gap:8px;margin:5px 0}
+.sw{width:26px;height:0;border-top:4px solid;flex:none}
+.dot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px #0005;color:#fff;font:700 11px/14px sans-serif;text-align:center}
+#status{font-size:13px;color:var(--mute);background:#f3f3f3;border-radius:8px;padding:8px 10px}
+#status b{color:var(--ink)}
+.warn{color:#a00;font-weight:600}
+#rec{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;z-index:1000;background:var(--red);color:#fff;border-radius:24px;padding:10px 18px;font-weight:600;display:none;box-shadow:0 2px 10px #0006;cursor:pointer}
+.pin{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0008;color:#fff;font:700 12px/20px sans-serif;text-align:center;width:24px!important;height:24px!important}
+.pf label{display:block;font-size:12px;color:var(--mute);margin-top:6px}
+.pf input,.pf select,.pf textarea{width:100%;font-size:16px;padding:6px;border:1px solid #bbb;border-radius:6px}
+.pf textarea{height:60px}
+.pf .bt{display:flex;gap:6px;margin-top:8px}
+.pf .bt button{flex:1;height:38px;border-radius:6px;border:0;font-size:15px;cursor:pointer}
+.pf .save{background:var(--red);color:#fff}.pf .del{background:#eee}
+.small{font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Karta Trilj · vatrogasci</h1>
+  <button id="bLoc" title="Moja lokacija">📍</button>
+  <button id="bPanel">Izbornik</button>
+</header>
+<div id="map"></div>
+<div id="rec">● Snimam put… <span id="recInfo"></span> · dodirni za kraj</div>
+
+<aside id="panel">
+  <h2>Podaci iz OpenStreetMapa</h2>
+  <div id="status">Učitavam…</div>
+  <button id="bReload">Osvježi OSM podatke</button>
+
+  <h2>Ucrtaj sam</h2>
+  <div class="small">Alati za crtanje su lijevo na karti: linija = novi put, oznaka = hidrant, izvor vode itd. Dodirni ucrtano za naziv, vrstu i bilješku.</div>
+  <button id="bRec">▶ Snimi put GPS-om (hodaj/vozi)</button>
+  <div class="small">Za puteve koji nisu ni na jednoj karti: uključi, prođi putem, zaustavi. Putanja se sprema kao tvoj put.</div>
+
+  <h2>Spremanje i dijeljenje</h2>
+  <div id="cnt" class="small"></div>
+  <button id="bExp">⬇ Izvezi moje podatke (.geojson)</button>
+  <label class="btn">⬆ Uvezi (.geojson ili .gpx)<input id="fImp" type="file" accept=".geojson,.json,.gpx" hidden></label>
+  <div class="small">Tvoji ucrtani podaci spremaju se automatski u ovaj preglednik na ovom uređaju. Da ih prebaciš na drugi mobitel ili kolegi, izvezi datoteku i uvezi je tamo.</div>
+
+  <h2>Legenda</h2>
+  <div class="row"><span class="sw" style="border-color:#6b3d14"></span>Šumski put, tvrda podloga (grade1–2)</div>
+  <div class="row"><span class="sw" style="border-color:#b5651d"></span>Šumski put, makadam (grade3)</div>
+  <div class="row"><span class="sw" style="border-color:#e0a050;border-top-style:dashed"></span>Šumski put, zemlja/trava (grade4–5)</div>
+  <div class="row"><span class="sw" style="border-color:#c08a4a;border-top-style:dotted"></span>Šumski put, nepoznata kvaliteta</div>
+  <div class="row"><span class="sw" style="border-color:#555;border-top-style:dotted;border-top-width:2px"></span>Pješačka staza</div>
+  <div class="row"><span class="dot" style="background:#d00">H</span>Hidrant (OSM)</div>
+  <div class="row"><span class="dot" style="background:#0a6ed1">V</span>Izvor / točka vode (OSM)</div>
+  <div class="row"><span class="sw" style="border-color:#e6007e;border-top-width:5px"></span>Moj put (boja prema vrsti)</div>
+  <div class="small" style="margin-top:10px">Podloga „Satelit” je najkorisnija za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+<script>
+{
+const BBOX = [43.52, 16.58, 43.72, 16.92]; // S,W,N,E – šire područje Grada Trilja
+const K_MY = 'trilj_moji_v1', K_OSM = 'trilj_osm_cache_v1';
+const ls = { get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}} };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+
+// ---------- karta i podloge ----------
+const map = L.map('map', { zoomControl: true }).setView([43.618, 16.723], 13);
+const base = {
+  'Karta (OSM)': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
+  'Topografska': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap, © OpenStreetMap' }),
+  'Satelit': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }),
+};
+base['Topografska'].addTo(map);
+const satLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
+
+const cv = L.canvas({ padding: .3 });
+const gTracks = L.layerGroup().addTo(map);
+const gPaths = L.layerGroup();
+const gHyd = L.layerGroup().addTo(map);
+const gWater = L.layerGroup().addTo(map);
+const gMy = L.featureGroup().addTo(map);
+L.control.layers(base, {
+  'Šumski putevi (OSM)': gTracks, 'Pješačke staze (OSM)': gPaths,
+  'Hidranti (OSM)': gHyd, 'Izvori i točke vode (OSM)': gWater,
+  'Moji putevi i oznake': gMy, 'Nazivi mjesta (uz satelit)': satLabels,
+}, { position: 'topright' }).addTo(map);
+L.control.scale({ imperial: false }).addTo(map);
+
+const pin = (bg, t) => L.divIcon({ className: '', html: `<div class="pin" style="background:${bg}">${t}</div>`, iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -12] });
+const navLink = (lat, lon) => `<a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}" target="_blank" rel="noopener">Navigiraj</a> · <span class="small">${lat.toFixed(5)}, ${lon.toFixed(5)}</span>`;
+
+// ---------- OSM podaci (Overpass) ----------
+const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const Q = `[out:json][timeout:120][bbox:${BBOX.join(',')}];
+(node["emergency"="fire_hydrant"];
+ node["emergency"~"^(water_tank|suction_point|fire_water_pond|water_point)$"];
+ node["natural"="spring"]; node["amenity"~"^(water_point|drinking_water)$"]; node["man_made"~"^(water_well|water_tank|reservoir_covered)$"];
+ way["highway"~"^(track|path|bridleway)$"];);
+out geom;`;
+const TT = { grade1: ['#6b3d14', 4, null, 'asfalt/beton ili tvrdo nabijeno'], grade2: ['#6b3d14', 3.5, null, 'tvrda podloga s ponešto zemlje'], grade3: ['#b5651d', 3, null, 'makadam, mješavina'], grade4: ['#e0a050', 3, '8 5', 'uglavnom zemlja/trava'], grade5: ['#e0a050', 2.5, '4 5', 'meka podloga, trava'] };
+const WLAB = { fire_hydrant: 'Hidrant', water_tank: 'Spremnik vode', suction_point: 'Usisno mjesto', fire_water_pond: 'Protupožarni bazen', water_point: 'Točka vode', spring: 'Izvor', drinking_water: 'Pitka voda', water_well: 'Bunar', reservoir_covered: 'Vodosprema' };
+
+function drawOSM(data, when) {
+  [gTracks, gPaths, gHyd, gWater].forEach(g => g.clearLayers());
+  let nH = 0, nW = 0, kmT = 0, kmP = 0;
+  for (const e of data.elements || []) {
+    const t = e.tags || {};
+    if (e.type === 'node') {
+      const isH = t.emergency === 'fire_hydrant';
+      const kind = t.emergency || t.natural || t.amenity || t.man_made;
+      const extra = [t['fire_hydrant:type'] && 'tip: ' + t['fire_hydrant:type'], t['fire_hydrant:diameter'] && 'promjer: ' + t['fire_hydrant:diameter'], t.couplings && 'spojnice: ' + t.couplings, t.pressure && 'tlak: ' + t.pressure, t.capacity && 'kapacitet: ' + t.capacity, t.seasonal === 'yes' && 'sezonski', t.intermittent === 'yes' && 'povremen'].filter(Boolean);
+      L.marker([e.lat, e.lon], { icon: isH ? pin('#d00', 'H') : pin('#0a6ed1', 'V') })
+        .bindPopup(`<b>${esc(WLAB[kind] || kind)}</b>${t.name ? ' – ' + esc(t.name) : ''}<br>${esc(extra.join(', '))}${extra.length ? '<br>' : ''}${navLink(e.lat, e.lon)}<br><span class="small">izvor: OpenStreetMap</span>`)
+        .addTo(isH ? gHyd : gWater);
+      isH ? nH++ : nW++;
+    } else if (e.geometry) {
+      const ll = e.geometry.map(p => [p.lat, p.lon]);
+      let km = 0; for (let i = 1; i < ll.length; i++) km += map.distance(ll[i - 1], ll[i]) / 1000;
+      if (t.highway === 'track') {
+        const s = TT[t.tracktype] || ['#c08a4a', 3, '2 5', 'kvaliteta nije upisana'];
+        L.polyline(ll, { renderer: cv, color: s[0], weight: s[1], dashArray: s[2] })
+          .bindPopup(`<b>Šumski put</b>${t.name ? ' – ' + esc(t.name) : ''}<br>${esc(t.tracktype || '')} ${esc(s[3])}${t.surface ? '<br>podloga: ' + esc(t.surface) : ''}${t.access === 'no' || t.motor_vehicle === 'no' ? '<br><span class="warn">zabranjen promet vozilima</span>' : ''}<br><span class="small">${km.toFixed(2)} km · OSM</span>`)
+          .addTo(gTracks);
+        kmT += km;
+      } else {
+        L.polyline(ll, { renderer: cv, color: '#555', weight: 2, dashArray: '2 4' })
+          .bindPopup(`<b>Staza</b>${t.name ? ' – ' + esc(t.name) : ''}<br><span class="small">${km.toFixed(2)} km · OSM</span>`).addTo(gPaths);
+        kmP += km;
+      }
+    }
+  }
+  $('status').innerHTML = `Šumski putevi: <b>${kmT.toFixed(0)} km</b><br>Staze: <b>${kmP.toFixed(0)} km</b><br>Hidranti: <b>${nH}</b>${nH === 0 ? ' <span class="warn">– u OSM-u nema ucrtanih hidranata za ovo područje, ucrtaj ih sam.</span>' : nH < 30 ? ' <span class="warn">– vjerojatno nepotpuno, nadopuni sam.</span>' : ''}<br>Izvori/točke vode: <b>${nW}</b><br><span class="small">Stanje: ${esc(when)}</span>`;
+}
+
+async function loadOSM(force) {
+  const c = ls.get(K_OSM);
+  if (c && !force) { drawOSM(c.data, new Date(c.t).toLocaleString('hr-HR') + ' (spremljeno)'); return; }
+  $('status').textContent = 'Dohvaćam podatke iz OpenStreetMapa… (može potrajati do minute)';
+  for (const url of SERVERS) {
+    try {
+      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(Q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      if (!r.ok) throw new Error(r.status);
+      const data = await r.json();
+      ls.set(K_OSM, { t: Date.now(), data });
+      drawOSM(data, new Date().toLocaleString('hr-HR'));
+      return;
+    } catch (e) { console.warn('Overpass', url, e); }
+  }
+  if (c) drawOSM(c.data, new Date(c.t).toLocaleString('hr-HR') + ' (spremljeno, osvježavanje nije uspjelo)');
+  else $('status').innerHTML = '<span class="warn">OSM podaci se trenutno ne mogu dohvatiti (nema interneta ili je poslužitelj zauzet). Pokušaj „Osvježi” kasnije.</span>';
+}
+$('bReload').onclick = () => loadOSM(true);
+
+// ---------- moji podaci ----------
+const LT = { put: ['Šumski put (vozilo prolazi)', '#e6007e', null], uski: ['Uski put (samo terenac/pješice)', '#ff7f00', '10 6'], prosjeka: ['Protupožarna prosjeka', '#1a9e1a', null], neprohodno: ['Neprohodno / zatvoreno', '#000', '4 6'] };
+const PT = { hidrant: ['Hidrant', '#d00', 'H'], voda: ['Izvor / točka vode', '#0a6ed1', 'V'], bazen: ['Bazen / spremnik vode', '#00a3c4', 'B'], okret: ['Okretište', '#7a3fb0', 'O'], opasnost: ['Opasnost / prepreka', '#111', '!'], ostalo: ['Ostalo', '#e6007e', '•'] };
+
+function styleLayer(l) {
+  const p = l.feature.properties;
+  if (l instanceof L.Marker) { const s = PT[p.vrsta] || PT.ostalo; l.setIcon(pin(s[1], s[2])); }
+  else { const s = LT[p.vrsta] || LT.put; l.setStyle({ color: s[1], weight: 5, dashArray: s[2], opacity: .9 }); }
+}
+function popupHtml(l) {
+  const p = l.feature.properties, isM = l instanceof L.Marker, T = isM ? PT : LT;
+  let info;
+  if (isM) { const ll = l.getLatLng(); info = navLink(ll.lat, ll.lng); }
+  else { const ll = l.getLatLngs(); let m = 0; for (let i = 1; i < ll.length; i++) m += ll[i - 1].distanceTo(ll[i]); info = `<span class="small">Duljina: ${(m / 1000).toFixed(2)} km</span>`; }
+  return `<div class="pf"><label>Naziv</label><input class="n" value="${esc(p.naziv)}">
+  <label>Vrsta</label><select class="v">${Object.entries(T).map(([k, s]) => `<option value="${k}"${k === p.vrsta ? ' selected' : ''}>${s[0]}</option>`).join('')}</select>
+  <label>Bilješka</label><textarea class="b">${esc(p.biljeska)}</textarea>
+  <div style="margin-top:6px">${info}</div><div class="small">Dodano: ${esc(p.dodano || '')}</div>
+  <div class="bt"><button class="save">Spremi</button><button class="del">Obriši</button></div></div>`;
+}
+function wire(l) {
+  styleLayer(l);
+  l.bindPopup(() => popupHtml(l), { minWidth: 230 });
+  l.on('popupopen', ev => {
+    const el = ev.popup.getElement();
+    el.querySelector('.save').onclick = () => { const p = l.feature.properties; p.naziv = el.querySelector('.n').value; p.vrsta = el.querySelector('.v').value; p.biljeska = el.querySelector('.b').value; styleLayer(l); save(); l.closePopup(); };
+    el.querySelector('.del').onclick = () => { gMy.removeLayer(l); save(); };
+  });
+  l.on('pm:edit pm:dragend', save);
+}
+function addFeature(f) {
+  L.geoJSON(f, { pointToLayer: (ft, ll) => L.marker(ll) }).eachLayer(l => {
+    if (l instanceof L.Polygon) return;
+    l.feature.properties = Object.assign({ naziv: '', vrsta: l instanceof L.Marker ? 'ostalo' : 'put', biljeska: '', dodano: new Date().toLocaleDateString('hr-HR') }, l.feature.properties || {});
+    wire(l); gMy.addLayer(l);
+  });
+}
+function toGeoJSON() { return { type: 'FeatureCollection', features: gMy.getLayers().map(l => { const g = l.toGeoJSON(); g.properties = l.feature.properties; return g; }) }; }
+function save() {
+  const fc = toGeoJSON(), ok = ls.set(K_MY, fc);
+  const nL = fc.features.filter(f => f.geometry.type === 'LineString').length;
+  $('cnt').innerHTML = `Ucrtano: <b>${nL}</b> puteva, <b>${fc.features.length - nL}</b> oznaka.` + (ok ? '' : ' <span class="warn">Preglednik ne dopušta spremanje, izvezi datoteku!</span>');
+}
+(ls.get(K_MY)?.features || []).forEach(addFeature); save();
+
+// alati za crtanje (Geoman)
+try { map.pm.setLang('hr'); } catch (e) {}
+map.pm.addControls({ position: 'topleft', drawCircle: false, drawCircleMarker: false, drawRectangle: false, drawPolygon: false, drawText: false, cutPolygon: false, rotateMode: false });
+map.pm.setGlobalOptions({ layerGroup: gMy, markerStyle: { icon: pin('#e6007e', '•') }, templineStyle: { color: '#e6007e' }, hintlineStyle: { color: '#e6007e', dashArray: '5 5' } });
+map.on('pm:create', ({ layer }) => {
+  layer.feature = { type: 'Feature', properties: { naziv: '', vrsta: layer instanceof L.Marker ? 'hidrant' : 'put', biljeska: '', dodano: new Date().toLocaleDateString('hr-HR') } };
+  wire(layer); save(); layer.openPopup();
+});
+map.on('pm:remove', save);
+
+// ---------- GPS ----------
+let locMk = null, locCirc = null, follow = false;
+function showLoc(p) {
+  const ll = [p.coords.latitude, p.coords.longitude];
+  if (!locMk) { locMk = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map); locCirc = L.circle(ll, { radius: p.coords.accuracy, weight: 1, color: '#1a73e8', fillOpacity: .1 }).addTo(map); }
+  locMk.setLatLng(ll); locCirc.setLatLng(ll).setRadius(p.coords.accuracy);
+  if (follow) map.setView(ll, Math.max(map.getZoom(), 15));
+  return ll;
+}
+let locWatch = null;
+$('bLoc').onclick = () => {
+  if (!navigator.geolocation) return;
+  follow = true;
+  if (locWatch === null) locWatch = navigator.geolocation.watchPosition(showLoc, e => { $('status').insertAdjacentHTML('afterbegin', `<div class="warn">Lokacija nije dostupna: ${esc(e.message)}</div>`); }, { enableHighAccuracy: true });
+  else if (locMk) map.setView(locMk.getLatLng(), Math.max(map.getZoom(), 15));
+  setTimeout(() => follow = false, 4000);
+};
+
+let rec = null;
+async function startRec() {
+  if (!navigator.geolocation) return;
+  rec = { pts: [], line: L.polyline([], { color: '#e6007e', weight: 5 }).addTo(map), lock: null };
+  try { rec.lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  rec.id = navigator.geolocation.watchPosition(p => {
+    const ll = L.latLng(showLoc(p));
+    if (p.coords.accuracy > 35) return;
+    const last = rec.pts[rec.pts.length - 1];
+    if (!last || last.distanceTo(ll) > 5) { rec.pts.push(ll); rec.line.addLatLng(ll); }
+    let m = 0; for (let i = 1; i < rec.pts.length; i++) m += rec.pts[i - 1].distanceTo(rec.pts[i]);
+    $('recInfo').textContent = `${rec.pts.length} točaka, ${(m / 1000).toFixed(2)} km`;
+  }, null, { enableHighAccuracy: true, maximumAge: 0 });
+  $('rec').style.display = 'block'; $('bRec').textContent = '■ Zaustavi snimanje'; $('panel').classList.remove('open'); $('bPanel').classList.remove('on');
+}
+function stopRec() {
+  navigator.geolocation.clearWatch(rec.id); rec.lock?.release?.(); map.removeLayer(rec.line);
+  if (rec.pts.length > 1) {
+    addFeature({ type: 'Feature', properties: { naziv: 'Snimljeni put ' + new Date().toLocaleString('hr-HR'), vrsta: 'put' }, geometry: { type: 'LineString', coordinates: rec.pts.map(p => [p.lng, p.lat]) } });
+    save(); const l = gMy.getLayers().at(-1); map.fitBounds(l.getBounds()); l.openPopup();
+  }
+  rec = null; $('rec').style.display = 'none'; $('bRec').textContent = '▶ Snimi put GPS-om (hodaj/vozi)';
+}
+$('bRec').onclick = () => rec ? stopRec() : startRec();
+$('rec').onclick = () => rec && stopRec();
+
+// ---------- izvoz / uvoz ----------
+$('bExp').onclick = () => {
+  const b = new Blob([JSON.stringify(toGeoJSON(), null, 1)], { type: 'application/geo+json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'trilj-moji-putevi-' + new Date().toLocaleDateString('hr-HR').replace(/\D+/g, '-').replace(/-$/, '') + '.geojson'; a.click();
+};
+$('fImp').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  const txt = await f.text(); let n = 0;
+  try {
+    if (/\.gpx$/i.test(f.name) || txt.trim().startsWith('<')) {
+      const x = new DOMParser().parseFromString(txt, 'application/xml');
+      x.querySelectorAll('trkseg, rte').forEach(s => { const c = [...s.querySelectorAll('trkpt, rtept')].map(p => [+p.getAttribute('lon'), +p.getAttribute('lat')]); if (c.length > 1) { addFeature({ type: 'Feature', properties: { naziv: s.closest('trk,rte')?.querySelector('name')?.textContent || f.name, vrsta: 'put' }, geometry: { type: 'LineString', coordinates: c } }); n++; } });
+      x.querySelectorAll('wpt').forEach(p => { addFeature({ type: 'Feature', properties: { naziv: p.querySelector('name')?.textContent || '', vrsta: 'ostalo' }, geometry: { type: 'Point', coordinates: [+p.getAttribute('lon'), +p.getAttribute('lat')] } }); n++; });
+    } else {
+      const g = JSON.parse(txt); (g.features || [g]).forEach(ft => { if (/^(Point|LineString)$/.test(ft.geometry?.type)) { addFeature(ft); n++; } });
+    }
+    save(); if (n) map.fitBounds(gMy.getBounds());
+    $('cnt').insertAdjacentHTML('beforeend', ` Uvezeno: ${n}.`);
+  } catch (e) { $('cnt').insertAdjacentHTML('beforeend', ' <span class="warn">Datoteka nije ispravna.</span>'); }
+  ev.target.value = '';
+};
+
+$('bPanel').onclick = () => { $('panel').classList.toggle('open'); $('bPanel').classList.toggle('on'); };
+map.on('baselayerchange', e => e.name === 'Satelit' ? satLabels.addTo(map) : map.removeLayer(satLabels));
+loadOSM(false);
+}
+</script>
+</body>
+</html>
