@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch origin tiles && git checkout tiles -- tiles 2>/dev/null || true
+          git fetch origin tiles && git checkout FETCH_HEAD -- tiles 2>/dev/null || true
           python3 scripts/dgu_tiles.py "${{ inputs.layer }}" "${{ inputs.zooms }}" "${{ inputs.bbox }}"
           du -sh tiles; find tiles -name '*.jpg' | wc -l
       - run: |
