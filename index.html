@@ -8,8 +8,14 @@
 <meta name="color-scheme" content="light dark">
 <title>Karta Trilj – DVD</title>
 <meta name="claude:search" content="Interaktivna karta za vatrogasce sa šumskim putevima, hidrantima i izvorima vode. Korisnik ucrtava vlastite puteve i oznake ili ih snima GPS-om, a podaci se spremaju u pregledniku. Ima i 3D prikaz reljefa s kartom na terenu. Slično terenskoj ili topografskoj karti.">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Karta Trilj">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/geoman/leaflet-geoman.css">
 <style>
 /* ---------- sustav: boje, materijali, tipografija ---------- */
 :root{
@@ -144,6 +150,27 @@ button{font:inherit;color:inherit}
 #hmiss li>span{flex:1;min-width:0}
 #hmiss button{flex:none;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--fill);color:var(--tint);font-size:14px;font-weight:600;cursor:pointer;transition:transform .12s ease-out}
 #hmiss button:active{transform:scale(.95)}
+
+.bar{height:6px;border-radius:3px;background:var(--fill2);overflow:hidden;margin-bottom:6px}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--tint);transition:width .3s ease-out}
+#offState.ok{color:var(--green)}
+
+/* put do odredišta */
+#route{position:fixed;z-index:1001;left:50%;bottom:calc(var(--safe-b) + 12px);width:min(440px,calc(100% - 20px));border-radius:var(--r-l);padding:14px 14px 12px;
+  opacity:0;visibility:hidden;transform:translate(-50%,16px) scale(.96);transition:opacity .25s,transform .45s cubic-bezier(.2,.9,.25,1),visibility 0s .45s}
+#route.show{opacity:1;visibility:visible;transform:translate(-50%,0) scale(1);transition-delay:0s}
+.rt-top{display:flex;align-items:flex-start;gap:10px}
+.rt-top .grow{flex:1;min-width:0}
+#rtDist{font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#rtSub{margin-top:3px;font-size:14px;color:var(--label2);line-height:1.35}
+.rt-seg{display:flex;gap:4px;margin-top:12px;padding:3px;border-radius:11px;background:var(--fill)}
+.rt-seg button{flex:1;height:32px;border:0;border-radius:8px;background:transparent;font-size:14px;font-weight:600;cursor:pointer;color:var(--label);transition:background-color .2s,box-shadow .2s}
+.rt-seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px var(--hair)}
+body.routing #rec{bottom:calc(var(--safe-b) + 190px)}
+.dest{width:30px!important;height:38px!important}
+.dest svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.popbtn{display:inline-flex;align-items:center;gap:5px;margin-top:8px;height:34px;padding:0 14px;border:0;border-radius:17px;background:var(--tint);color:#fff!important;font:600 14px -apple-system,system-ui,sans-serif;cursor:pointer}
+.popbtn:active{filter:brightness(.9)}
 
 /* legenda */
 .lg{display:flex;align-items:center;gap:12px;min-height:40px;padding:8px 14px;font-size:14px;line-height:1.3}
@@ -286,13 +313,17 @@ button{font:inherit;color:inherit}
     <div class="seg" id="v3base" role="radiogroup" aria-label="Podloga u 3D"></div>
     <div class="v3row"><span>Visina</span><input id="v3ex" type="range" min="1" max="3" step="0.25" value="2" aria-label="Naglasak visine"><span id="v3exv">2×</span>
       <label>Hidranti <span class="sw-t"><input id="v3h" type="checkbox" checked><span></span></span></label></div>
-    <div id="v3help">Jedan prst okreće, dva prsta pomiču i zumiraju. Teren: Copernicus DEM 30 m. Podloge označene s ☁︎ trebaju internet i rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije.</div>
+    <div id="v3help">Jedan prst okreće, dva prsta pomiču i zumiraju. Teren: Copernicus DEM 30 m. Topografska, ugrađena i ortofoto rade i bez interneta; podloge s ☁︎ trebaju internet.</div>
   </div>
   <div id="v3msg">Učitavam 3D teren…</div>
 </div>
 <div id="pickHint" class="toast" role="status">Dodirni kartu na mjestu hidranta <button class="act" id="pickX">Odustani</button></div>
 <div id="rec" class="toast" role="button" tabindex="0" aria-label="Zaustavi snimanje puta"><span class="pulse"></span>Snimam put <span id="recInfo"></span><span class="act">Kraj</span></div>
 
+<div id="route" class="glass" role="region" aria-label="Put do odredišta">
+  <div class="rt-top"><div class="grow"><div id="rtDist">…</div><div id="rtSub"></div></div><button class="x" id="rtX" aria-label="Ukloni odredište"><svg viewBox="0 0 12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>
+  <div class="rt-seg" role="radiogroup" aria-label="Način"><button data-m="car" class="on" role="radio">Vozilom</button><button data-m="walk" role="radio">Pješice</button></div>
+</div>
 <div id="scrim"></div>
 <aside id="panel" aria-label="Izbornik" inert>
   <div class="sh-head" id="shHead">
@@ -317,11 +348,30 @@ button{font:inherit;color:inherit}
     </section>
 
     <section class="sec">
+      <h3>Put do odredišta</h3>
+      <div class="card">
+        <button id="bDest" class="rowb"><span class="ico red"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span><span class="t">Odaberi odredište na karti</span><svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg></button>
+      </div>
+      <p class="foot">Ili dugo pritisni kartu na mjestu kamo ideš, ili u oblačiću hidranta odaberi „Put do ovdje”. Najkraći put računa se na mobitelu, bez interneta, po cestama, šumskim putevima i stazama iz karte te po putevima koje si sam ucrtao, od tvoje GPS lokacije.</p>
+    </section>
+
+    <section class="sec">
       <h3>Ucrtaj sam</h3>
       <div class="card">
         <button id="bRec" class="rowb"><span class="ico red"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg></span><span class="t" id="bRecT">Snimi put GPS-om</span><svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg></button>
       </div>
       <p class="foot">Za puteve kojih nema ni na jednoj karti: uključi, prođi putem (pješice ili vozilom), zaustavi. Ostalo crtaš alatima lijevo na karti: linija je novi put, oznaka je hidrant, izvor vode i slično. Dodirni ucrtano za naziv, vrstu i bilješku.</p>
+    </section>
+
+    <section class="sec" id="offSec">
+      <h3>Bez interneta</h3>
+      <div class="card">
+        <div class="kv"><span>Stanje</span><b id="offState">Nije spremljeno</b></div>
+        <label class="kv" style="cursor:pointer"><span>Ortofoto 2023 (zračne snimke) <span class="small" id="offOrtoMb"></span></span><span class="sw-t"><input id="offOrto" type="checkbox" checked><span></span></span></label>
+        <button id="bOff" class="rowb"><span class="ico blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5M12 11v8m-3-3 3 3 3-3"/></svg></span><span class="t" id="bOffT">Spremi kartu na ovaj uređaj</span><span class="small" id="offMb"></span></button>
+        <div id="offProg" class="note" hidden><div class="bar"><i id="offBar"></i></div><span id="offTxt"></span></div>
+      </div>
+      <p class="foot" id="offFoot">Spremi jednom dok imaš internet (najbolje na Wi-Fi). Poslije karta, 3D prikaz, hidranti i GPS lokacija rade i bez signala. Za brzo otvaranje dodaj kartu na početni zaslon (Safari: Dijeli → Dodaj na početni zaslon).</p>
     </section>
 
     <section class="sec">
@@ -351,13 +401,13 @@ button{font:inherit;color:inherit}
         <div class="lg"><span class="dot" style="background:#0a6ed1">V</span>Izvor / točka vode (OSM)</div>
         <div class="lg"><span class="sw" style="border-color:#e6007e;border-top-width:5px"></span>Moj put (boja prema vrsti)</div>
       </div>
-      <p class="foot">Zadana podloga je službena topografska karta DGU 1:25.000: na njoj su šumski putevi i staze (crne crtkane linije), izvori i bunari (plavi krugovi). Podloge s oznakom (internet) rade samo kad je karta otvorena na svojoj adresi u pregledniku, ne unutar Claude aplikacije. „Satelit” je najkorisniji za pronalazak puteva kojih nema na kartama. Podaci © OpenStreetMap suradnici; snimke © Esri.</p>
+      <p class="foot">Zadana podloga je službena topografska karta DGU 1:25.000: na njoj su šumski putevi i staze (crne crtkane linije), izvori i bunari (plavi krugovi). „DGU ortofoto 2023” su zračne snimke iz 2023. i najkorisnije su za pronalazak puteva kojih nema na kartama. Topografska, ortofoto i ugrađena karta rade i bez interneta kad ih spremiš na mobitel; podloge s oznakom (internet) trebaju signal. Podaci © OpenStreetMap suradnici; ortofoto i topografska © DGU; snimke © Esri.</p>
     </section>
   </div>
 </aside>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/geoman/leaflet-geoman.min.js"></script>
 <script>
 {
 const BBOX = [43.52, 16.58, 43.72, 16.92]; // S,W,N,E – šire područje Grada Trilja
@@ -365,6 +415,7 @@ const K_MY = 'trilj_moji_v1', K_OSM = 'trilj_osm_cache_v1';
 const ls = { get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}} };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
+let G = null; // graf puteva za računanje najkraćeg puta
 
 // ---------- opruga: prekidiva, nastavlja od trenutne vrijednosti i brzine ----------
 // damping = omjer prigušenja (1 = bez odskoka), response = brzina odziva u sekundama
@@ -461,7 +512,7 @@ const tk25 = L.tileLayer('tiles/tk25/{z}/{x}/{y}.jpg', { tileSize: 1024, zoomOff
 const base = {
   'DGU topografska 1:25.000': tk25,
   'Ugrađena karta': vec,
-  'DGU ortofoto 2023 (internet)': L.tileLayer.wms('https://geoportal.dgu.hr/services/inspire/orthophoto_2023/wms', { layers: 'OI.OrthoimageCoverage', format: 'image/jpeg', version: '1.3.0', crs: L.CRS.EPSG4326, maxZoom: 20, attribution: 'Ortofoto 2023 ' + DGU }),
+  'DGU ortofoto 2023': L.tileLayer('tiles/orto/{z}/{x}/{y}.jpg', { tileSize: 1024, zoomOffset: -2, minNativeZoom: 13, maxNativeZoom: 16, maxZoom: 19, bounds: [[43.49, 16.55], [43.72, 17.0]], attribution: 'Ortofoto 2023 ' + DGU }),
   'Topografska (internet)': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap, © OpenStreetMap' }),
   'Satelit (internet)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }),
   'Karta OSM (internet)': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
@@ -484,7 +535,7 @@ L.control.layers(base, {
 L.control.scale({ imperial: false }).addTo(map);
 
 const pin = (bg, t) => L.divIcon({ className: '', html: `<div class="pin" style="background:${bg}">${t}</div>`, iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -12] });
-const navLink = (lat, lon) => `<a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}" target="_blank" rel="noopener">Navigiraj</a> · <span class="small">${lat.toFixed(5)}, ${lon.toFixed(5)}</span>`;
+const navLink = (lat, lon) => `<span class="small">${lat.toFixed(5)}, ${lon.toFixed(5)}</span> · <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}" target="_blank" rel="noopener">Google Maps</a><br><button class="popbtn" data-route="${lat},${lon}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 3.2 3.9 10.2c-.9.4-.8 1.7.2 1.9l6.8 1 1 6.8c.2 1 1.5 1.1 1.9.2l7-16.4c.3-.8-.5-1.6-1.3-1.3z"/></svg>Put do ovdje</button>`;
 const lenKm = ll => { let km = 0; for (let i = 1; i < ll.length; i++) km += map.distance(ll[i - 1], ll[i]) / 1000; return km; };
 
 // ---------- OSM podaci (ugrađeni, osvježava ih GitHub jednom tjedno) ----------
@@ -594,6 +645,7 @@ function addFeature(f) {
 }
 function toGeoJSON() { return { type: 'FeatureCollection', features: gMy.getLayers().map(l => { const g = l.toGeoJSON(); g.properties = l.feature.properties; return g; }) }; }
 function save() {
+  G = null;
   const fc = toGeoJSON(), ok = ls.set(K_MY, fc);
   const nL = fc.features.filter(f => f.geometry.type === 'LineString').length;
   $('cnt').innerHTML = `Ucrtano: <b>${nL}</b> puteva, <b>${fc.features.length - nL}</b> oznaka.` + (ok ? '' : ' <span class="warn">Preglednik ne dopušta spremanje, izvezi datoteku!</span>');
@@ -617,9 +669,16 @@ function showLoc(p) {
   if (!locMk) { locMk = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map); locCirc = L.circle(ll, { radius: p.coords.accuracy, weight: 1, color: '#1a73e8', fillOpacity: .1 }).addTo(map); }
   locMk.setLatLng(ll); locCirc.setLatLng(ll).setRadius(p.coords.accuracy);
   if (follow) map.setView(ll, Math.max(map.getZoom(), 15));
+  lastFix = L.latLng(ll);
+  if (dest && (Date.now() - rtAt > 8000 || !rtLines)) route(!rtLines);
   return ll;
 }
 let locWatch = null;
+function startLoc() {
+  if (!navigator.geolocation || locWatch !== null) return;
+  $('bLoc').classList.add('on');
+  locWatch = navigator.geolocation.watchPosition(showLoc, e => { $('bLoc').classList.remove('on'); locWatch = null; dest && ($('rtSub').textContent = 'Lokacija nije dostupna: ' + e.message); }, { enableHighAccuracy: true, maximumAge: 5000 });
+}
 $('bLoc').onclick = () => {
   if (!navigator.geolocation) return;
   follow = true; $('bLoc').classList.add('on');
@@ -716,8 +775,9 @@ document.addEventListener('click', e => {
   if (mv) { picking = mv.dataset.mv; map.closePopup(); sheet.close(); $('pickHint').classList.add('show'); }
   if (rs) { delete hfix[rs.dataset.rs]; ls.set(K_HFIX, hfix); map.closePopup(); drawHid(); }
 });
-$('pickX').onclick = e => { e.stopPropagation(); picking = null; $('pickHint').classList.remove('show'); };
+$('pickX').onclick = e => { e.stopPropagation(); picking = null; picking2 = false; $('pickHint').firstChild.textContent = 'Dodirni kartu na mjestu hidranta '; $('pickHint').classList.remove('show'); };
 map.on('click', e => {
+  if (picking2) { picking2 = false; $('pickHint').classList.remove('show'); $('pickHint').firstChild.textContent = 'Dodirni kartu na mjestu hidranta '; setDest(e.latlng); return; }
   if (!picking) return;
   hfix[picking] = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]; ls.set(K_HFIX, hfix);
   picking = null; $('pickHint').classList.remove('show'); navigator.vibrate?.(10); drawHid();
@@ -725,6 +785,142 @@ map.on('click', e => {
 document.querySelectorAll('#hf input').forEach(i => i.onchange = drawHid);
 $('hq').oninput = drawHid;
 fetch('data/hidranti.json').then(r => r.json()).then(d => { HID = d.hidranti; drawHid(); }).catch(e => { $('hcnt').innerHTML = '<span class="warn">Popis hidranata se nije učitao.</span>'; });
+// ---------- najkraći put (bez interneta, na uređaju) ----------
+let dest = null, destMk = null, rtMode = 'car', rtLines = null, lastFix = null, rtAt = 0, picking2 = false;
+const SPEED = { car: { major: 60, minor: 40, track: 15, moj: 12, walk: 0 }, walk: 4.5 };
+const KIND = { major: 'cesta', minor: 'cesta', track: 'šumski put', path: 'staza', moj: 'moj put' };
+const dm = (a1, o1, a2, o2) => { const k = Math.cos(a1 * Math.PI / 180) * 111320, x = (o2 - o1) * k, y = (a2 - a1) * 110574; return Math.hypot(x, y); };
+function buildGraph() {
+  const id = new Map(), la = [], lo = [], adj = [];
+  const nid = (a, b) => { const k = a.toFixed(5) + ',' + b.toFixed(5); let i = id.get(k); if (i === undefined) { i = la.length; id.set(k, i); la.push(a); lo.push(b); adj.push([]); } return i; };
+  const add = (g, kind, noCar) => { for (let i = 1; i < g.length; i++) { const a = nid(g[i - 1][0], g[i - 1][1]), b = nid(g[i][0], g[i][1]); if (a === b) continue;
+    const d = dm(la[a], lo[a], la[b], lo[b]); adj[a].push([b, d, kind, noCar]); adj[b].push([a, d, kind, noCar]); } };
+  for (const [c, g, t] of OSM.roads) add(g, c, c === 'path' || t.access === 'no' || t.motor_vehicle === 'no');
+  const base = la.length, near = (a, b, lim) => { let bi = -1, bd = lim; for (let i = 0; i < base; i++) { const d = dm(a, b, la[i], lo[i]); if (d < bd) { bd = d; bi = i; } } return [bi, bd]; };
+  for (const l of gMy.getLayers()) if (l.getLatLngs && !(l instanceof L.Marker)) {
+    const p = l.feature.properties; if (p.vrsta === 'neprohodno') continue;
+    const g = l.getLatLngs().map(q => [q.lat, q.lng]); if (g.length < 2) continue;
+    add(g, 'moj', false);
+    for (const e of [g[0], g.at(-1)]) { const [j, d] = near(e[0], e[1], 40), i = nid(e[0], e[1]); if (j >= 0 && j !== i) { adj[i].push([j, d, 'moj', false]); adj[j].push([i, d, 'moj', false]); } }
+  }
+  return { la, lo, adj, n: la.length };
+}
+function nearestNode(a, b, car) {
+  let bi = -1, bd = Infinity;
+  for (let i = 0; i < G.n; i++) { if (car && !G.adj[i].some(e => !e[3])) continue; const d = dm(a, b, G.la[i], G.lo[i]); if (d < bd) { bd = d; bi = i; } }
+  return [bi, bd];
+}
+function shortest(s, t, car) { // Dijkstra s binarnom gomilom, po udaljenosti
+  const n = G.n, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), pk = new Array(n), hp = [];
+  const push = (d, i) => { hp.push([d, i]); let k = hp.length - 1; while (k) { const q = (k - 1) >> 1; if (hp[q][0] <= hp[k][0]) break; [hp[q], hp[k]] = [hp[k], hp[q]]; k = q; } };
+  const pop = () => { const top = hp[0], last = hp.pop(); if (hp.length) { hp[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k;
+    if (l < hp.length && hp[l][0] < hp[m][0]) m = l; if (r < hp.length && hp[r][0] < hp[m][0]) m = r; if (m === k) break; [hp[m], hp[k]] = [hp[k], hp[m]]; k = m; } } return top; };
+  dist[s] = 0; push(0, s);
+  while (hp.length) { const [d, i] = pop(); if (i === t) break; if (d > dist[i]) continue;
+    for (const e of G.adj[i]) { if (car && e[3]) continue; const nd = d + e[1]; if (nd < dist[e[0]]) { dist[e[0]] = nd; prev[e[0]] = i; pk[e[0]] = e; push(nd, e[0]); } } }
+  if (!isFinite(dist[t])) return null;
+  const path = [], segs = []; for (let i = t; i !== -1; i = prev[i]) { path.push([G.la[i], G.lo[i]]); if (pk[i]) segs.push(pk[i]); }
+  return { path: path.reverse(), segs, m: dist[t] };
+}
+const fmtKm = m => m < 950 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 9950 ? 1 : 0).replace('.', ',') + ' km';
+const fmtMin = h => { const mi = Math.max(1, Math.round(h * 60)); return mi < 60 ? `${mi} min` : `${Math.floor(mi / 60)} h ${mi % 60} min`; };
+function setDest(ll) {
+  dest = L.latLng(ll); G = G || null;
+  const icon = L.divIcon({ className: 'dest', html: '<svg viewBox="0 0 30 38" width="30" height="38"><path d="M15 1C7.3 1 1 7.1 1 14.7 1 25 15 37 15 37s14-12 14-22.3C29 7.1 22.7 1 15 1z" fill="#ff3b30" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg>', iconSize: [30, 38], iconAnchor: [15, 37] });
+  destMk ? destMk.setLatLng(dest) : (destMk = L.marker(dest, { icon, draggable: true, zIndexOffset: 1000 }).addTo(map).on('dragend', e => { dest = e.target.getLatLng(); route(true); }));
+  $('route').classList.add('show'); document.body.classList.add('routing'); navigator.vibrate?.(10);
+  startLoc(); route(true);
+}
+function clearDest() {
+  dest = null; destMk && map.removeLayer(destMk); destMk = null; rtLines && map.removeLayer(rtLines); rtLines = null;
+  $('route').classList.remove('show'); document.body.classList.remove('routing');
+}
+function route(fit) {
+  if (!dest) return;
+  if (!OSM) { $('rtDist').textContent = '…'; $('rtSub').textContent = 'Karta se još učitava.'; return; }
+  if (!lastFix) { $('rtDist').textContent = fmtKm(0).replace(/.*/, '…'); $('rtSub').textContent = 'Čekam GPS lokaciju. Uključi lokaciju na mobitelu; radi i bez interneta.'; return; }
+  rtAt = Date.now();
+  G = G || buildGraph();
+  const car = rtMode === 'car', [s, ds] = nearestNode(lastFix.lat, lastFix.lng, car), [t, dt] = nearestNode(dest.lat, dest.lng, car);
+  const r = s >= 0 && t >= 0 ? shortest(s, t, car) : null;
+  rtLines && map.removeLayer(rtLines);
+  const straight = dm(lastFix.lat, lastFix.lng, dest.lat, dest.lng);
+  if (!r || ds + dt > straight) { // nema puta ili je zračna linija kraća od dolaska do puteva
+    rtLines = L.layerGroup([L.polyline([lastFix, dest], { color: '#007aff', weight: 4, dashArray: '2 8', lineCap: 'round' })]).addTo(map);
+    $('rtDist').textContent = fmtKm(straight); $('rtSub').textContent = r ? 'Zračnom linijom, preko terena (nema bržeg puta po putevima).' : 'Zračnom linijom; po putevima iz karte nema spoja do odredišta.';
+  } else {
+    const per = {}; let h = 0;
+    for (const e of r.segs) { per[KIND[e[2]]] = (per[KIND[e[2]]] || 0) + e[1]; h += e[1] / 1000 / (car ? SPEED.car[e[2]] || 15 : SPEED.walk); }
+    h += (ds + dt) / 1000 / 4.5;
+    const casing = L.polyline(r.path, { color: '#fff', weight: 10, opacity: .9, lineCap: 'round', lineJoin: 'round', interactive: false });
+    const line = L.polyline(r.path, { color: '#007aff', weight: 6, lineCap: 'round', lineJoin: 'round', interactive: false });
+    const legs = [[lastFix, r.path[0]], [r.path.at(-1), dest]].filter(([a, b]) => dm(a.lat ?? a[0], a.lng ?? a[1], b.lat ?? b[0], b.lng ?? b[1]) > 3)
+      .map(p => L.polyline(p, { color: '#007aff', weight: 4, dashArray: '2 8', lineCap: 'round', interactive: false }));
+    rtLines = L.layerGroup([casing, line, ...legs]).addTo(map);
+    $('rtDist').textContent = fmtKm(r.m + ds + dt);
+    $('rtSub').textContent = `≈ ${fmtMin(h)} ${car ? 'vozilom' : 'pješice'} · ` + Object.entries(per).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${fmtKm(v)}`).join(', ')
+      + (ds + dt > 30 ? ` · ${fmtKm(ds + dt)} bez puta` : '');
+    if (fit) map.fitBounds(L.latLngBounds([lastFix, dest, ...r.path]), { paddingTopLeft: [20, 90], paddingBottomRight: [20, 200] });
+  }
+}
+map.on('contextmenu', e => setDest(e.latlng));
+$('bDest').onclick = () => { sheet.close(); picking2 = true; $('pickHint').firstChild.textContent = 'Dodirni kartu na mjestu kamo ideš '; $('pickHint').classList.add('show'); };
+$('rtX').onclick = clearDest;
+document.querySelectorAll('.rt-seg button').forEach(b => b.onclick = () => { rtMode = b.dataset.m; document.querySelectorAll('.rt-seg button').forEach(x => x.classList.toggle('on', x === b)); route(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-route]'); if (b) { map.closePopup(); setDest(b.dataset.route.split(',').map(Number)); } });
+
+// ---------- rad bez interneta: service worker + spremanje svih datoteka ----------
+const K_OFF = 'trilj_offline_v1', CACHE = 'trilj-karta-v1';
+const offOK = 'serviceWorker' in navigator && 'caches' in window && isSecureContext;
+const mb = b => (b / 1e6).toFixed(0).replace('.', ',') + ' MB';
+let OFFMAN = null;
+function offShow() {
+  const st = ls.get(K_OFF);
+  $('offState').textContent = st ? `Spremljeno ${st.dan}${st.orto ? '' : ', bez ortofota'}` : 'Nije spremljeno';
+  $('offState').classList.toggle('ok', !!st);
+  $('bOffT').textContent = st ? 'Osvježi spremljenu kartu' : 'Spremi kartu na ovaj uređaj';
+  if (OFFMAN) { const o = OFFMAN.orto?.bytes || 0, b = OFFMAN.osnovno.bytes + OFFMAN.tk25.bytes + ($('offOrto').checked ? o : 0);
+    $('offMb').textContent = '≈ ' + mb(b); $('offOrtoMb').textContent = o ? '≈ ' + mb(o) : '(još se priprema)'; }
+}
+if (offOK) {
+  navigator.serviceWorker.register('sw.js').catch(e => { console.warn(e); offNo(); });
+  fetch('offline.json', { cache: 'no-cache' }).then(r => r.json()).then(m => { OFFMAN = m; offShow(); }).catch(() => {});
+} else offNo();
+function offNo() {
+  $('bOff').disabled = true; $('bOff').style.opacity = .45; $('offOrto').disabled = true;
+  $('offFoot').textContent = 'Spremanje za rad bez interneta radi kad kartu otvoriš na njezinoj adresi u pregledniku (Safari ili Chrome), ne unutar Claude aplikacije.';
+}
+$('offOrto').onchange = offShow;
+let offBusy = false;
+$('bOff').onclick = async () => {
+  if (offBusy || !offOK) return; offBusy = true;
+  const prog = $('offProg'); prog.hidden = false; $('offTxt').textContent = 'Pripremam…';
+  try {
+    await navigator.storage?.persist?.(); // traži da preglednik ne briše spremljeno
+    const man = OFFMAN = await (await fetch('offline.json', { cache: 'no-cache' })).json();
+    const groups = ['osnovno', 'tk25'].concat($('offOrto').checked && man.orto ? ['orto'] : []);
+    const files = groups.flatMap(g => man[g].files), total = groups.reduce((a, g) => a + man[g].bytes, 0);
+    const cache = await caches.open(CACHE); let done = 0, bytes = 0, fail = 0;
+    const tick = () => { $('offBar').style.width = (bytes / total * 100).toFixed(1) + '%'; $('offTxt').textContent = `${mb(bytes)} od ${mb(total)} · ${done} / ${files.length} datoteka`; };
+    const q = files.slice();
+    await Promise.all(Array.from({ length: 6 }, async () => { for (let f; (f = q.shift());) {
+      try {
+        const fresh = /\.(html|json|js|webmanifest)$/.test(f), hit = !fresh && await cache.match(f);
+        if (hit) bytes += +(hit.headers.get('content-length') || 0) || (await hit.clone().blob()).size;
+        else { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw r.status; const b = await r.clone().blob(); await cache.put(f, r); bytes += b.size; }
+      } catch (e) { fail++; console.warn(f, e); }
+      done++; tick();
+    } }));
+    if (fail) throw new Error(fail + ' datoteka');
+    ls.set(K_OFF, { dan: new Date().toLocaleDateString('hr-HR'), orto: groups.includes('orto') });
+    $('offTxt').textContent = 'Gotovo. Karta radi i bez interneta.'; navigator.vibrate?.(15);
+  } catch (e) {
+    $('offTxt').innerHTML = `<span class="warn">Nije sve spremljeno (${esc(e.message || e)}). Provjeri internet i pokušaj ponovno; već spremljeno se ne preuzima opet.</span>`;
+  }
+  offBusy = false; offShow();
+};
+offShow();
+
 // ---------- 3D prikaz terena ----------
 const V3 = { ready: false };
 const loadScript = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
@@ -736,8 +932,8 @@ async function open3d() {
   } catch (e) { console.error(e); $('v3msg').textContent = '3D prikaz se nije mogao učitati na ovom uređaju.'; }
 }
 async function init3d() {
-  await loadScript('https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js');
-  await loadScript('https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js');
+  await loadScript('vendor/three/three.min.js');
+  await loadScript('vendor/three/OrbitControls.js');
   const m = await fetch('data/dem.json').then(r => r.json());
   const dem = Int16Array.from(m.h), NX = m.nx, NY = m.ny;
   const kx = 111320 * Math.cos((m.s + m.n) / 2 * Math.PI / 180), ky = 110574, U = 100; // 1 jedinica = 100 m
@@ -776,15 +972,6 @@ async function init3d() {
     const total = jobs.length; await Promise.all(Array.from({ length: 8 }, work));
     if (!ok) throw new Error('net'); return c;
   }
-  async function wms(url, layer) { // DGU WMS u EPSG:4326, u 2×2 dijela
-    const c = canvas(), g = c.getContext('2d'); let ok = 0;
-    await Promise.all([0, 1].flatMap(a => [0, 1].map(async b => {
-      const w = m.w + (m.e - m.w) * a / 2, e = m.w + (m.e - m.w) * (a + 1) / 2, nn = m.n - (m.n - m.s) * b / 2, ss = m.n - (m.n - m.s) * (b + 1) / 2;
-      const q = `${url}?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${ss},${w},${nn},${e}&WIDTH=${TW / 2}&HEIGHT=${Math.round(TH / 2)}&FORMAT=image/jpeg`;
-      try { g.drawImage(await img(q, true), a * TW / 2, b * TH / 2, TW / 2, TH / 2); ok++; } catch (e) {}
-    })));
-    if (!ok) throw new Error('net'); return c;
-  }
   function vecCanvas() { // ugrađena karta nacrtana iz OSM podataka, radi bez interneta
     if (!OSM) throw new Error('osm');
     const c = canvas(), g = c.getContext('2d'), mpp = (m.e - m.w) * kx / TW; // metara po pikselu
@@ -805,7 +992,7 @@ async function init3d() {
   const BASES = {
     tk25: ['Topografska', () => img('data/teren.jpg'), 'DGU topografska 1:25.000'],
     vec: ['Ugrađena', vecCanvas, 'Ugrađena karta'],
-    orto: ['Ortofoto 2023', () => wms('https://geoportal.dgu.hr/services/inspire/orthophoto_2023/wms', 'OI.OrthoimageCoverage'), 'DGU ortofoto 2023 (internet)', 1],
+    orto: ['Ortofoto 2023', () => xyz('tiles/orto/{z}/{x}/{y}.jpg', 12), 'DGU ortofoto 2023'],
     sat: ['Satelit', () => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 14), 'Satelit (internet)', 1],
     otm: ['OpenTopoMap', () => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 13), 'Topografska (internet)', 1],
     osm: ['OSM', () => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 13), 'Karta OSM (internet)', 1],
