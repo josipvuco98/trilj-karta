@@ -870,7 +870,7 @@ document.querySelectorAll('.rt-seg button').forEach(b => b.onclick = () => { rtM
 document.addEventListener('click', e => { const b = e.target.closest('[data-route]'); if (b) { map.closePopup(); setDest(b.dataset.route.split(',').map(Number)); } });
 
 // ---------- rad bez interneta: service worker + spremanje svih datoteka ----------
-const K_OFF = 'trilj_offline_v1', CACHE = 'trilj-karta-v1';
+const K_OFF = 'trilj_offline_v1', CACHE = 'trilj-karta-v2';
 const offOK = 'serviceWorker' in navigator && 'caches' in window && isSecureContext;
 const mb = b => (b / 1e6).toFixed(0).replace('.', ',') + ' MB';
 let OFFMAN = null;
