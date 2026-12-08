@@ -512,7 +512,7 @@ const tk25 = L.tileLayer('tiles/tk25/{z}/{x}/{y}.jpg', { tileSize: 1024, zoomOff
 const base = {
   'DGU topografska 1:25.000': tk25,
   'Ugrađena karta': vec,
-  'DGU ortofoto 2023': L.tileLayer('tiles/orto/{z}/{x}/{y}.jpg', { tileSize: 1024, zoomOffset: -2, minNativeZoom: 13, maxNativeZoom: 16, maxZoom: 19, bounds: [[43.49, 16.55], [43.72, 17.0]], attribution: 'Ortofoto 2023 ' + DGU }),
+  'DGU ortofoto 2023': L.tileLayer('tiles/orto/{z}/{x}/{y}.jpg', { tileSize: 1024, zoomOffset: -2, minNativeZoom: 13, maxNativeZoom: 17, maxZoom: 20, bounds: [[43.49, 16.55], [43.72, 17.0]], attribution: 'Ortofoto 2023 ' + DGU }),
   'Topografska (internet)': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap, © OpenStreetMap' }),
   'Satelit (internet)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }),
   'Karta OSM (internet)': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
@@ -994,10 +994,10 @@ async function init3d() {
     // [naziv, cijeli teren, naziv u 2D, treba internet, oštri detalj oko mjesta koje se gleda]
     tk25: ['Topografska', () => img('data/teren.jpg'), 'DGU topografska 1:25.000', 0, E => xyz('tiles/tk25/{z}/{x}/{y}.jpg', 13, E, 1)],
     vec: ['Ugrađena', () => vecCanvas(), 'Ugrađena karta', 0, E => vecCanvas(E)],
-    orto: ['Ortofoto 2023', () => xyz('tiles/orto/{z}/{x}/{y}.jpg', 12), 'DGU ortofoto 2023', 0, E => xyz('tiles/orto/{z}/{x}/{y}.jpg', 14, E, 1)],
-    sat: ['Satelit', () => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 14), 'Satelit (internet)', 1, E => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 16, E, 1)],
-    otm: ['OpenTopoMap', () => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 13), 'Topografska (internet)', 1, E => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 15, E, 1)],
-    osm: ['OSM', () => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 13), 'Karta OSM (internet)', 1, E => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 16, E, 1)],
+    orto: ['Ortofoto 2023', () => xyz('tiles/orto/{z}/{x}/{y}.jpg', 12), 'DGU ortofoto 2023', 0, (E, hi) => xyz('tiles/orto/{z}/{x}/{y}.jpg', hi ? 15 : 14, E, 1)],
+    sat: ['Satelit', () => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 14), 'Satelit (internet)', 1, (E, hi) => xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', hi ? 17 : 16, E, 1)],
+    otm: ['OpenTopoMap', () => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 13), 'Topografska (internet)', 1, (E, hi) => xyz('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', hi ? 17 : 15, E, 1)],
+    osm: ['OSM', () => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 13), 'Karta OSM (internet)', 1, (E, hi) => xyz('https://tile.openstreetmap.org/{z}/{x}/{y}.png', hi ? 17 : 16, E, 1)],
   };
   const texCache = {}; let baseKey = null, baseReq = 0;
   const msg = t => { $('v3msg').textContent = t; $('v3msg').style.display = t ? '' : 'none'; };
@@ -1042,16 +1042,17 @@ async function init3d() {
     const now = performance.now(); if (dBusy || now - dLast < 500 || !baseKey) return; dLast = now;
     const d = cam.position.distanceTo(ctr.target);
     if (d > 90) { dMesh.visible = false; return; }
+    const hi = d < 30, f = hi ? 0.4 : 1, DWl = DW * f, DHl = DH * f; // izbliza: manji prozor (~2 km) i oko 0,6 m po pikselu
     const tLon = m.w + (ctr.target.x + Wd / 2) / Wd * (m.e - m.w), tLat = m.n - (ctr.target.z + Hd / 2) / Hd * (m.n - m.s);
-    const cx = Math.round(tLon / (DW / 2)) * DW / 2, cy = Math.round(tLat / (DH / 2)) * DH / 2;
-    const key = `${baseKey}|${cx.toFixed(3)}|${cy.toFixed(3)}`;
+    const cx = Math.round(tLon / (DWl / 2)) * DWl / 2, cy = Math.round(tLat / (DHl / 2)) * DHl / 2;
+    const key = `${baseKey}|${hi ? 2 : 1}|${cx.toFixed(4)}|${cy.toFixed(4)}`;
     if (key === dKey) { dMesh.visible = true; return; }
-    const E = { w: cx - DW / 2, e: cx + DW / 2, s: cy - DH / 2, n: cy + DH / 2, W: DPX, H: Math.round(DPX * DH * ky / (DW * kx)) };
+    const E = { w: cx - DWl / 2, e: cx + DWl / 2, s: cy - DHl / 2, n: cy + DHl / 2, W: DPX, H: Math.round(DPX * DHl * ky / (DWl * kx)) };
     dBusy = true;
     try {
       let t = dCache.get(key);
       if (!t) {
-        const src = await BASES[baseKey][4](E); t = new THREE.CanvasTexture(src);
+        const src = await BASES[baseKey][4](E, hi); t = new THREE.CanvasTexture(src);
         t.anisotropy = R.capabilities.getMaxAnisotropy(); t.encoding = THREE.sRGBEncoding;
         dCache.set(key, t); if (dCache.size > 4) { const [k0, t0] = dCache.entries().next().value; dCache.delete(k0); t0.dispose(); }
       }
@@ -1061,7 +1062,7 @@ async function init3d() {
     finally { dBusy = false; }
   }
   const ctr = new THREE.OrbitControls(cam, R.domElement);
-  ctr.enableDamping = true; ctr.maxPolarAngle = Math.PI * 0.47; ctr.minDistance = 1.5; ctr.maxDistance = 500;
+  ctr.enableDamping = true; ctr.maxPolarAngle = Math.PI * 0.47; ctr.minDistance = 0.8; ctr.maxDistance = 500;
   // hidranti kao stupići s kuglom
   const hydG = new THREE.Group(); scene.add(hydG);
   const COL = { Ispravan: 0xdd0000, Neispravan: 0x555555, Zaključan: 0xe07b00 };
