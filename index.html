@@ -131,6 +131,8 @@ button{font:inherit;color:inherit}
 .search svg{position:absolute;left:10px;top:50%;width:16px;height:16px;transform:translateY(-50%);color:var(--label2);pointer-events:none}
 #hq{width:100%;height:38px;font-size:16px;padding:0 12px 0 34px;border:0;border-radius:var(--r-s);background:var(--fill);color:var(--label);outline:none;-webkit-appearance:none;appearance:none}
 #hq::placeholder{color:var(--label2)}
+.fld{display:block;width:100%;height:40px;font-size:16px;padding:0 12px;margin:4px 0 8px;border:0;border-radius:var(--r-s);background:var(--fill);color:var(--label);outline:none;-webkit-appearance:none;appearance:none;font-family:ui-monospace,Menlo,monospace}
+.fld::placeholder{color:var(--label2);font-family:-apple-system,system-ui,sans-serif}
 #hq:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 35%,transparent)}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chips label{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:5px 12px 5px 9px;border-radius:17px;
@@ -364,6 +366,16 @@ body.routing #rec{bottom:calc(var(--safe-b) + 190px)}
         <button id="bRec" class="rowb"><span class="ico red"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg></span><span class="t" id="bRecT">Snimi put GPS-om</span><svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg></button>
       </div>
       <p class="foot">Za puteve kojih nema ni na jednoj karti: uključi, prođi putem (pješice ili vozilom), zaustavi. Ostalo crtaš alatima lijevo na karti: linija je novi put, oznaka je hidrant, izvor vode i slično. Dodirni ucrtano za naziv, vrstu i bilješku.</p>
+    </section>
+
+    <section class="sec" id="gSec">
+      <h3>Google karte</h3>
+      <div class="card">
+        <div class="kv"><span>Stanje</span><b id="gState">Nije uključeno</b></div>
+        <input id="gKey" class="fld" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Zalijepi Google Maps API ključ (AIza…)" aria-label="Google Maps API ključ">
+        <button id="bGKey" class="rowb"><span class="ico blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span class="t" id="bGKeyT">Uključi Google karte</span></button>
+      </div>
+      <p class="foot">Prava Google karta, satelit i teren, isti kao u aplikaciji Google Maps, uz hidrante, puteve i tvoje oznake. Trebaju internet: Google ne dopušta spremanje svoje karte za rad bez signala, pa se bez interneta karta sama vrati na detaljnu kartu. Ključ ostaje spremljen samo na ovom uređaju.</p>
     </section>
 
     <section class="sec" id="offSec">
@@ -656,7 +668,7 @@ const gIzo = new (L.GridLayer.extend({
     const t = document.createElement('canvas'), s = this.getTileSize(), r = Math.min(devicePixelRatio || 1, 2);
     t.width = s.x * r; t.height = s.y * r;
     loadIzo().then(() => {
-      if (!/topografska 1:25/.test(curBase) && curBase !== KARTA) drawIzo(t.getContext('2d'), c.x * t.width, c.y * t.height, t.width * 2 ** c.z, t.width, t.height, c.z, r);
+      if (!/topografska 1:25|^Google/.test(curBase) && curBase !== KARTA) drawIzo(t.getContext('2d'), c.x * t.width, c.y * t.height, t.width * 2 ** c.z, t.width, t.height, c.z, r);
       done(null, t);
     }).catch(e => done(e, t));
     return t;
@@ -676,7 +688,8 @@ function glIzo() {
 }
 map.on('overlayadd overlayremove', e => e.layer === gIzo && glIzo());
 map.on('baselayerchange', e => {
-  if (e.name === KARTA) { placesWanted = map.hasLayer(gPlaces); map.removeLayer(gPlaces); }
+  const own = e.name === KARTA || /^Google/.test(e.name); // te karte imaju svoje nazive mjesta
+  if (own) { if (map.hasLayer(gPlaces)) { placesWanted = true; map.removeLayer(gPlaces); } }
   else if (placesWanted && !map.hasLayer(gPlaces)) map.addLayer(gPlaces);
 });
 if (curBase === KARTA) map.removeLayer(gPlaces);
@@ -1068,6 +1081,42 @@ $('bOff').onclick = async () => {
 };
 offShow();
 
+// ---------- prave Google karte: službeni Google Maps JavaScript API s korisnikovim ključem ----------
+const K_G = 'trilj_gkey', GN = { roadmap: 'Google karta', hybrid: 'Google satelit', terrain: 'Google teren' };
+let gL = null, gBusy = false;
+const gState = (t, ok) => { $('gState').textContent = t; $('gState').classList.toggle('ok', !!ok); };
+const baseNow = () => Object.values(lc._layers).find(o => !o.overlay && map.hasLayer(o.layer));
+function useBase(layer) { const b = baseNow(); if (b && b.layer === layer) return; if (b) map.removeLayer(b.layer); map.addLayer(layer); }
+function googleOff(why) {
+  if (gL) { const wasG = /^Google/.test(curBase); for (const l of Object.values(gL)) { lc.removeLayer(l); map.removeLayer(l); } gL = null; if (wasG) useBase(gl || tk25); }
+  gState(why); $('bGKeyT').textContent = 'Uključi Google karte';
+}
+async function googleOn(key, pick) {
+  if (gL || gBusy || !key) return;
+  if (!navigator.onLine) { gState('Čeka internet'); return; }
+  gBusy = true; gState('Učitavam…');
+  try {
+    window.gm_authFailure = () => googleOff('Ključ nije prihvaćen. Provjeri je li uključen Maps JavaScript API i naplata.');
+    if (!window.google?.maps) await new Promise((ok, no) => { window.__gmOk = ok; const sc = document.createElement('script');
+      sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&language=hr&region=HR&loading=async&callback=__gmOk`; sc.onerror = no; document.head.appendChild(sc); });
+    if (!L.gridLayer.googleMutant) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'vendor/googlemutant/Leaflet.GoogleMutant.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    gL = {}; for (const [t, n] of Object.entries(GN)) { gL[t] = L.gridLayer.googleMutant({ type: t, maxZoom: 21 }); lc.addBaseLayer(gL[t], n); }
+    gState('Uključeno', true); $('bGKeyT').textContent = 'Isključi Google karte';
+    if (pick) useBase(gL.roadmap);
+  } catch (e) { console.warn(e); gState('Google karta se nije učitala. Provjeri internet.'); }
+  gBusy = false;
+}
+$('gKey').value = ls.get(K_G) || '';
+$('bGKey').onclick = () => {
+  if (gL) { ls.set(K_G, ''); $('gKey').value = ''; return googleOff('Isključeno'); }
+  const k = $('gKey').value.trim(); if (!/^AIza[\w-]{20,}$/.test(k)) { gState('To ne izgleda kao Google API ključ (počinje s AIza…)'); return; }
+  ls.set(K_G, k); googleOn(k, true).then(() => gL && sheet.close());
+};
+if (ls.get(K_G)) googleOn(ls.get(K_G), true);
+// bez signala: Google karta ne radi, pa se karta sama prebaci na detaljnu (spremljenu)
+addEventListener('offline', () => { if (/^Google/.test(curBase)) { useBase(gl || tk25); $('tileMsg').textContent = 'Nema interneta: prebacio sam na detaljnu kartu spremljenu na uređaju.'; $('tileMsg').classList.add('show'); clearTimeout(tmT); tmT = setTimeout(() => $('tileMsg').classList.remove('show'), 6000); } });
+addEventListener('online', () => { if (gL && curBase === KARTA) useBase(gL.roadmap); else if (!gL && ls.get(K_G)) googleOn(ls.get(K_G), true); });
+
 // ---------- 3D prikaz terena ----------
 const V3 = { ready: false };
 const loadScript = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
@@ -1180,7 +1229,7 @@ async function init3d() {
     }
   }
   $('v3base').onclick = e => { const b = e.target.closest('[data-b]'); if (b) setBase(b.dataset.b); };
-  const fromMap = () => Object.keys(BASES).find(k => BASES[k][2] === curBase) || (curBase === KARTA ? 'vec' : 'tk25');
+  const fromMap = () => Object.keys(BASES).find(k => BASES[k][2] === curBase) || (curBase === 'Google satelit' ? 'sat' : curBase === KARTA || /^Google/.test(curBase) ? 'vec' : 'tk25');
   await setBase(fromMap()); if (!baseKey) await setBase('tk25');
   // ----- oštri detalj: kad se približiš, oko mjesta koje gledaš (≈5 × 5 km) crta se zasebna slika ≈1,6 m po pikselu -----
   const DW = 0.06, DH = 0.044, DPX = Math.min(3072, R.capabilities.maxTextureSize), DSEG = 160;
