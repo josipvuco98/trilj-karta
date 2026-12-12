@@ -1,0 +1,19 @@
+name: Preuzmi oštriju DGU topografsku kartu
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/podloge-topo-1797084211]
+    paths: [scripts/orto_tiles.py, .github/workflows/tk25.yml]
+permissions:
+  contents: write
+jobs:
+  tk25:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/orto_tiles.py 14 tk25 && du -sh tiles/tk25 && find tiles/tk25 -name '*.jpg' | wc -l
+      - run: |
+          python3 scripts/offline_manifest.py
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add tiles/tk25 offline.json && git commit -qm "DGU topografska 1:25.000, dvostruko oštrija © DGU, otvorena dozvola" && git pull -q --rebase origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME}
