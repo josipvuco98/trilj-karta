@@ -16,6 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="vendor/geoman/leaflet-geoman.css">
+<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <style>
 /* ---------- sustav: boje, materijali, tipografija ---------- */
 :root{
@@ -404,13 +405,15 @@ body.routing #rec{bottom:calc(var(--safe-b) + 190px)}
         <div class="lg"><span class="sw" style="border-color:#e6007e;border-top-width:5px"></span>Moj put (boja prema vrsti)</div>
         <div class="lg"><span class="sw" style="border-color:#96521e;border-top-width:1.5px"></span>Slojnica svakih 10 m, deblja i s brojem svakih 50 m. Dodirni bilo gdje na karti za visinu tog mjesta.</div>
       </div>
-      <p class="foot">Zadana podloga je službena topografska karta DGU 1:25.000: na njoj su šumski putevi i staze (crne crtkane linije), izvori i bunari (plavi krugovi). „DGU ortofoto 2023” su zračne snimke iz 2023. i najkorisnije su za pronalazak puteva kojih nema na kartama. Topografska, ortofoto i ugrađena karta rade i bez interneta kad ih spremiš na mobitel; podloge s oznakom (internet) trebaju signal. Slojnice i visine su iz modela Copernicus DEM 30 m (ugrađen, radi bez interneta); na DGU topografskoj se ne crtaju jer ona već ima službene slojnice. Podaci © OpenStreetMap suradnici; ortofoto i topografska © DGU; snimke © Esri; visine © DLR/Airbus, ESA Copernicus.</p>
+      <p class="foot">Zadana podloga je „Karta (detaljna)”: ulice s nazivima, zgrade, kućni brojevi, trgovine, crkve, škole i drugi objekti iz OpenStreetMapa, sa sjenčanjem reljefa i slojnicama, u svijetlom ili tamnom izgledu prema postavci mobitela. Službena topografska karta DGU 1:25.000 ima šumske puteve i staze (crne crtkane linije), izvore i bunare (plave krugove). „DGU ortofoto 2023” su zračne snimke iz 2023. i najkorisnije su za pronalazak puteva kojih nema na kartama. Detaljna, topografska, ortofoto i ugrađena karta rade i bez interneta kad ih spremiš na mobitel; podloge s oznakom (internet) trebaju signal. Slojnice i visine su iz modela Copernicus DEM 30 m (ugrađen, radi bez interneta); na DGU topografskoj se ne crtaju jer ona već ima službene slojnice. Podaci © OpenStreetMap suradnici, karta Protomaps; ortofoto i topografska © DGU; snimke © Esri; visine © DLR/Airbus, ESA Copernicus.</p>
     </section>
   </div>
 </aside>
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/geoman/leaflet-geoman.min.js"></script>
+<script src="vendor/maplibre/maplibre-gl.js"></script>
+<script src="vendor/maplibre/leaflet-maplibre-gl.js"></script>
 <script>
 {
 const BBOX = [43.52, 16.58, 43.72, 16.92]; // S,W,N,E – šire područje Grada Trilja
@@ -512,7 +515,24 @@ const map = L.map('map', { zoomControl: true, minZoom: 10 }).setView([43.618, 16
 const vec = L.layerGroup(); // ugrađena karta iz OSM podataka (radi i bez interneta za podloge)
 const DGU = '© <a href="https://geoportal.dgu.hr" target="_blank" rel="noopener">DGU</a>, otvorena dozvola';
 const tk25 = L.tileLayer('tiles/tk25/{z}/{x}/{y}.jpg', { tileSize: 1024, zoomOffset: -2, minNativeZoom: 12, maxNativeZoom: 16, maxZoom: 19, bounds: [[43.49, 16.55], [43.72, 17.0]], attribution: 'Topografska karta 1:25.000 ' + DGU });
+// detaljna karta kao Apple/Google karte: OpenStreetMap (Protomaps) crtan na uređaju, s reljefom i slojnicama; radi bez interneta
+const KARTA = 'Karta (detaljna)', HERE = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
+const darkQ = matchMedia('(prefers-color-scheme: dark)');
+let gl = null, glStyles = {};
+if (window.maplibregl && L.maplibreGL) {
+  // pločice se učitavaju kroz glavnu nit, da ih service worker posluži i bez interneta
+  maplibregl.addProtocol('trilj', async (p, ac) => { const r = await fetch(HERE + p.url.slice(8), { signal: ac.signal }); if (!r.ok) throw new Error(r.status); return { data: await r.arrayBuffer() }; });
+  const glStyle = async dark => glStyles[dark] = glStyles[dark] || fetch(`data/karta-${dark ? 'tamna' : 'svijetla'}.json`).then(r => r.text())
+    .then(t => JSON.parse(t.replace(/\{BASE\}(tiles\/)/g, 'trilj://$1').replace(/\{BASE\}/g, HERE)));
+  gl = L.maplibreGL({ style: { version: 8, sources: {}, layers: [] }, minZoom: 9,
+    attributionControl: { customAttribution: '© <a href="https://openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, Protomaps · reljef © Copernicus' } });
+  const setStyle = async () => { const m = gl.getMaplibreMap?.(); if (!m) return;
+    if (!m._trilj) { m._trilj = 1; m.on('style.load', () => glIzo()); m.on('styleimagemissing', e => m.hasImage(e.id) || m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) })); }
+    m.setStyle(await glStyle(darkQ.matches), { diff: false }); };
+  gl.on('add', setStyle); darkQ.addEventListener?.('change', setStyle);
+}
 const base = {
+  ...(gl ? { [KARTA]: gl } : {}),
   'DGU topografska 1:25.000': tk25,
   'Ugrađena karta': vec,
   'DGU ortofoto 2023': L.tileLayer('tiles/orto/{z}/{x}/{y}.jpg', { tileSize: 1024, zoomOffset: -2, minNativeZoom: 13, maxNativeZoom: 17, maxZoom: 20, bounds: [[43.49, 16.55], [43.72, 17.0]], attribution: 'Ortofoto 2023 ' + DGU }),
@@ -520,7 +540,7 @@ const base = {
   'Satelit (internet)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }),
   'Karta OSM (internet)': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
 };
-tk25.addTo(map);
+(gl || tk25).addTo(map);
 // kad se odabrana podloga ne može učitati, reci zašto (umjesto prazne sive karte)
 const NETB = { 'Topografska (internet)': 'OpenTopoMap', 'Satelit (internet)': 'Satelit', 'Karta OSM (internet)': 'Karta OSM' };
 let tmT = 0, tmN = 0;
@@ -562,7 +582,7 @@ const LANDC = { forest: '#b9d8a6', scrub: '#d3e3b4', grass: '#e2edc4', res: '#e4
 const PLS = { town: 17, village: 14, suburb: 13, hamlet: 12, locality: 11, isolated_dwelling: 11, peak: 11 };
 const PLZ = { town: 10, village: 12, suburb: 13, hamlet: 14, locality: 15, isolated_dwelling: 15, peak: 14 };
 const gBld = L.layerGroup();
-let placeMk = [], OSM = null, curBase = 'DGU topografska 1:25.000';
+let placeMk = [], OSM = null, curBase = gl ? KARTA : 'DGU topografska 1:25.000';
 map.on('baselayerchange', e => { curBase = e.name; tmN = 0; });
 
 // ---------- visine i slojnice: Copernicus DEM ≈30 m, ugrađen, radi bez interneta ----------
@@ -636,7 +656,7 @@ const gIzo = new (L.GridLayer.extend({
     const t = document.createElement('canvas'), s = this.getTileSize(), r = Math.min(devicePixelRatio || 1, 2);
     t.width = s.x * r; t.height = s.y * r;
     loadIzo().then(() => {
-      if (!/topografska 1:25/.test(curBase)) drawIzo(t.getContext('2d'), c.x * t.width, c.y * t.height, t.width * 2 ** c.z, t.width, t.height, c.z, r);
+      if (!/topografska 1:25/.test(curBase) && curBase !== KARTA) drawIzo(t.getContext('2d'), c.x * t.width, c.y * t.height, t.width * 2 ** c.z, t.width, t.height, c.z, r);
       done(null, t);
     }).catch(e => done(e, t));
     return t;
@@ -644,6 +664,22 @@ const gIzo = new (L.GridLayer.extend({
 }))({ minZoom: 12, maxZoom: 20, bounds: [[43.49, 16.55], [43.72, 17.0]], pane: 'izoPane' });
 gIzo.addTo(map); lc.addOverlay(gIzo, 'Slojnice i visine (10 m)');
 map.on('baselayerchange', () => map.hasLayer(gIzo) && gIzo.redraw());
+// na detaljnoj karti su slojnice i nazivi mjesta dio same karte (ispod naziva, kao na Apple kartama)
+let izoGJ = null, placesWanted = true;
+const izoGeo = () => izoGJ = izoGJ || fetch('data/izohipse.json').then(r => r.json()).then(d => ({ type: 'FeatureCollection',
+  features: d.l.map(([h, f]) => { const c = []; for (let i = 0; i < f.length; i += 2) c.push([f[i + 1], f[i]]); return { type: 'Feature', properties: { h }, geometry: { type: 'LineString', coordinates: c } }; }) }));
+function glIzo() {
+  const m = gl?.getMaplibreMap?.(); if (!m || !m.getLayer('slojnice')) return;
+  const v = map.hasLayer(gIzo) ? 'visible' : 'none';
+  for (const id of ['slojnice', 'slojnice_50', 'slojnice_brojevi']) m.setLayoutProperty(id, 'visibility', v);
+  if (v === 'visible') izoGeo().then(g => m.getSource('izo')?.setData(g)).catch(e => console.warn('slojnice', e));
+}
+map.on('overlayadd overlayremove', e => e.layer === gIzo && glIzo());
+map.on('baselayerchange', e => {
+  if (e.name === KARTA) { placesWanted = map.hasLayer(gPlaces); map.removeLayer(gPlaces); }
+  else if (placesWanted && !map.hasLayer(gPlaces)) map.addLayer(gPlaces);
+});
+if (curBase === KARTA) map.removeLayer(gPlaces);
 map.on('popupopen', e => e.popup.getElement()?.querySelectorAll('[data-alt]').forEach(el => { const t = altTxt(...el.dataset.alt.split(',').map(Number)); el.textContent = t ? ' · ' + t : ''; }));
 // dodir na praznu kartu: visina tog mjesta (prvi dodir dok je oblačić otvoren ga samo zatvara)
 let hadPop = false;
@@ -654,6 +690,10 @@ function tapAlt(e) {
   L.popup({ className: 'altpop', minWidth: 200, autoPanPaddingTopLeft: [80, 110] }).setLatLng(e.latlng).setContent(`<b>Visina ≈ ${Math.round(h)} m n.v.</b><br>${navLink(e.latlng.lat, e.latlng.lng).replace(/<span data-alt[^>]*><\/span>/, '')}<br><span class="small">Copernicus DEM 30 m, ±2–4 m; u šumi je to vrh krošnji.</span>`).openOn(map);
 }
 
+// šumski putevi su tanji kad je karta udaljena, da pregled ostane čist (kao na Apple kartama)
+const tkF = () => { const z = map.getZoom(); return z >= 15 ? 1 : z >= 14 ? .8 : z >= 13 ? .6 : .45; };
+let tkLast = tkF();
+map.on('zoomend', () => { const f = tkF(); if (f === tkLast) return; tkLast = f; gTracks.eachLayer(l => l.setStyle({ weight: l.options.w0 * f })); });
 function drawOSM(d) {
   // podloga
   for (const [k, g] of d.land) L.polygon(g, { renderer: cvB, stroke: false, fillColor: LANDC[k], fillOpacity: 1, interactive: false }).addTo(vec);
@@ -670,7 +710,7 @@ function drawOSM(d) {
   for (const [c, g, t] of d.roads) {
     if (c === 'track') {
       const s = TT[t.tracktype] || ['#c08a4a', 3, '2 5', 'kvaliteta nije upisana'], km = lenKm(g); kmT += km;
-      L.polyline(g, { renderer: cv, color: s[0], weight: s[1], dashArray: s[2] })
+      L.polyline(g, { renderer: cv, color: s[0], weight: s[1] * tkF(), dashArray: s[2], w0: s[1] })
         .bindPopup(`<b>Šumski put</b>${t.name ? ' – ' + esc(t.name) : ''}<br>${esc(t.tracktype || '')} ${esc(s[3])}${t.surface ? '<br>podloga: ' + esc(t.surface) : ''}${t.access === 'no' || t.motor_vehicle === 'no' ? '<br><span class="warn">zabranjen promet vozilima</span>' : ''}<br><span class="small">${km.toFixed(2)} km · OSM</span>`).addTo(gTracks);
     } else if (c === 'path') {
       const km = lenKm(g); kmP += km;
@@ -1140,7 +1180,7 @@ async function init3d() {
     }
   }
   $('v3base').onclick = e => { const b = e.target.closest('[data-b]'); if (b) setBase(b.dataset.b); };
-  const fromMap = () => Object.keys(BASES).find(k => BASES[k][2] === curBase) || 'tk25';
+  const fromMap = () => Object.keys(BASES).find(k => BASES[k][2] === curBase) || (curBase === KARTA ? 'vec' : 'tk25');
   await setBase(fromMap()); if (!baseKey) await setBase('tk25');
   // ----- oštri detalj: kad se približiš, oko mjesta koje gledaš (≈5 × 5 km) crta se zasebna slika ≈1,6 m po pikselu -----
   const DW = 0.06, DH = 0.044, DPX = Math.min(3072, R.capabilities.maxTextureSize), DSEG = 160;

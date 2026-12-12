@@ -1,0 +1,30 @@
+name: Preuzmi detaljnu kartu (OpenStreetMap, Protomaps)
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/karta-detaljna-1797085771]
+    paths: [scripts/karta_tiles.py, .github/workflows/karta.yml]
+permissions:
+  contents: write
+jobs:
+  karta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: pmtiles alat
+        run: |
+          gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O pm.tgz && tar xzf pm.tgz pmtiles && ./pmtiles version
+          pip install -q pmtiles
+      - name: Izrez za Trilj iz najnovije Protomaps karte svijeta
+        run: |
+          for i in $(seq 0 14); do d=$(date -u -d "-$i day" +%Y%m%d); if curl -sfI https://build.protomaps.com/$d.pmtiles >/dev/null; then B=$d; break; fi; done
+          echo "build $B"
+          ./pmtiles extract https://build.protomaps.com/$B.pmtiles /tmp/trilj.pmtiles --bbox=16.5,43.46,17.05,43.75 --maxzoom=15
+          rm -rf tiles/karta && python3 scripts/karta_tiles.py /tmp/trilj.pmtiles && echo "$B" > tiles/karta/izvor.txt && du -sh tiles/karta
+      - run: |
+          python3 scripts/offline_manifest.py
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add tiles/karta offline.json && git commit -qm "Detaljna karta za rad bez interneta © OpenStreetMap suradnici (ODbL), Protomaps" && git pull -q --rebase origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME}
