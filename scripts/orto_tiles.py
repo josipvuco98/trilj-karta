@@ -1,9 +1,12 @@
-"""Preuzima DGU digitalni ortofoto 2023 (WMS, otvorena dozvola) za područje Trilja.
-Sprema pločice 1024 px u tiles/orto/{z}/{x}/{y}.jpg, gdje je z = prikazni zoom - 2 (kao tiles/tk25)."""
+"""Preuzima DGU digitalni ortofoto 2023 ili topografsku kartu TK25 (WMS, otvorena dozvola) za područje Trilja.
+Sprema pločice 1024 px u tiles/<sloj>/{z}/{x}/{y}.jpg, gdje je z = prikazni zoom - 2.
+Primjer: python3 scripts/orto_tiles.py 11,12,13,14,15 orto   |   python3 scripts/orto_tiles.py 14 tk25"""
 import math, os, sys, time, urllib.request, concurrent.futures as cf
 ZOOMS = [int(z) for z in (sys.argv[1] if len(sys.argv) > 1 else '11,12,13,14').split(',')]
 W, S, E, N = 16.55, 43.49, 17.0, 43.72
-URL = 'https://geoportal.dgu.hr/services/inspire/orthophoto_2023/wms'
+SLOJ = sys.argv[2] if len(sys.argv) > 2 else 'orto'
+URL, LAYER = {'orto': ('https://geoportal.dgu.hr/services/inspire/orthophoto_2023/wms', 'OI.OrthoimageCoverage'),
+              'tk25': ('https://geoportal.dgu.hr/services/tk/wms', 'TK25')}[SLOJ]
 R = 6378137.0
 def tile(lon, lat, z):
     n = 2 ** z; return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
@@ -17,11 +20,11 @@ CRS = next((c for c in ('EPSG:3857', 'EPSG:900913') if c in caps), None)
 print('CRS', CRS)
 def url_for(x, y, z):
     if CRS:
-        return URL + '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&CRS=%s&BBOX=%.2f,%.2f,%.2f,%.2f&WIDTH=1024&HEIGHT=1024&FORMAT=image/jpeg' % ((CRS,) + merc(x, y, z))
+        return URL + '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=' + LAYER + '&STYLES=&CRS=%s&BBOX=%.2f,%.2f,%.2f,%.2f&WIDTH=1024&HEIGHT=1024&FORMAT=image/jpeg' % ((CRS,) + merc(x, y, z))
     n = 2 ** z; lat = lambda t: math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * t / n))))
-    return URL + '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&CRS=EPSG:4326&BBOX=%.6f,%.6f,%.6f,%.6f&WIDTH=1024&HEIGHT=1024&FORMAT=image/jpeg' % (lat(y + 1), x / n * 360 - 180, lat(y), (x + 1) / n * 360 - 180)
+    return URL + '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=' + LAYER + '&STYLES=&CRS=EPSG:4326&BBOX=%.6f,%.6f,%.6f,%.6f&WIDTH=1024&HEIGHT=1024&FORMAT=image/jpeg' % (lat(y + 1), x / n * 360 - 180, lat(y), (x + 1) / n * 360 - 180)
 def job(a):
-    x, y, z = a; p = f'tiles/orto/{z}/{x}/{y}.jpg'
+    x, y, z = a; p = f'tiles/{SLOJ}/{z}/{x}/{y}.jpg'
     if os.path.exists(p): return 0
     for i in range(4):
         try:
